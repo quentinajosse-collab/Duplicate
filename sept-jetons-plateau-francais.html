@@ -116,13 +116,24 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #bilan-general table{display:grid;grid-template-columns:1fr 1fr;gap:8px}#bilan-general tbody{display:contents}
 #bilan-general tr{display:flex;flex-direction:column-reverse;justify-content:flex-end;background:linear-gradient(135deg,#173f4a,#2f7fb5);color:#fff;border-radius:12px;padding:10px;text-align:center}
 #bilan-general td{border:0;text-align:center;padding:2px}#bilan-general td.num{font-size:20px;font-weight:800;color:var(--jeton)}
+.barre{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:stretch}
+.barre button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:1px solid #ffffff26;border-radius:12px;background:#ffffff14;color:#fff;font-size:12px;font-weight:700}
+.barre button[hidden]{display:none}.barre span{font-size:20px}.barre button:active{transform:scale(.96)}
+.barre .jouer{flex:1 1 70%;font-size:17px;padding:12px;border:0;background:linear-gradient(#ffe391,#ffcd3c);color:var(--encre);box-shadow:0 3px 0 #c99b22}
+#chrono{display:grid;place-items:center;min-width:74px;border-radius:12px;background:#0c252d;font:800 20px system-ui;font-variant-numeric:tabular-nums}#chrono:empty{display:none}
+.choix{display:flex;gap:6px;margin:6px 0 14px}.boite .choix button{flex:1;margin:0;font-weight:700}
+.boite .choix button.actif{background:var(--fond);color:#fff}
+.boite button.lancer{width:100%;margin:4px 0;background:var(--jeton);font-weight:800;font-size:17px}
 </style>
 </head>
 <body>
 <header><h1>Sept Jetons</h1><input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:6px;width:45%"></header>
 <div id="info" style="margin-bottom:6px"></div>
-<p style="margin-bottom:8px"><select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
-<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="voir-histo">Historique</button> <button id="voir-stats">Statistiques</button> <button id="installer" hidden>Installer l’application</button></p>
+<select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><select id="duree" hidden><option value="0"></option><option value="120"></option><option value="180" selected></option></select>
+<nav class="barre">
+<button id="nouvelle" class="jouer">▶ Nouvelle partie</button><b id="chrono"></b>
+<button id="voir-histo"><span>🕘</span>Historique</button><button id="voir-stats"><span>📊</span>Stats</button><button id="partager"><span>📤</span>Partager</button><button id="installer" hidden><span>📲</span>Installer</button>
+</nav>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
 <div id="marque"></div>
 <div id="essai" hidden><input id="mot-essai" placeholder="Ce mot existe-t-il ?" autocomplete="off" style="padding:8px;width:100%;margin-bottom:4px"><p id="rep-essai"></p></div>
@@ -913,7 +924,7 @@ function supprimer(n){
   localStorage.removeItem('septjetons-'+n);localStorage.removeItem('septjetons-mode-'+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
-  if(n===graine) $('nouvelle').click(); else historique();
+  if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
 }
 historique=function(){
   const h=$('historique'), parties=[];h.innerHTML='';
@@ -938,12 +949,38 @@ historique=function(){
 $('voir-histo').onclick=()=>{historique();$('fen-histo').showModal()};
 $('partager').onclick=()=>partagerPartie(graine);
 
+function configurer(nouvelle){
+  const c={mode:modeDe(graine)||'officiel',duree:$('duree').value};
+  const groupe=(cle,options)=>{
+    const g=el('div',null,'choix');
+    for(const [v,t] of options){
+      const b=bouton(t,()=>{c[cle]=v;for(const x of g.children)x.classList.toggle('actif',x===b)});
+      if(c[cle]==v) b.className='actif';
+      g.append(b);
+    }
+    return g;
+  };
+  const lancer=bouton('▶ Commencer',()=>{
+    const n=nouvelle?(Math.random()*1e9|0)+1:graine;
+    localStorage.setItem('septjetons-mode-'+n,c.mode);
+    localStorage.setItem('septjetons-duree-'+n,c.duree);
+    if(nouvelle){location.hash=n;return}
+    $('duree').value=c.duree;reste=null;pret=true;fermer();dessiner();sauver();verifierAmis();
+  });
+  lancer.className='lancer';
+  const d=boite(nouvelle?'Nouvelle partie':'Configurer la partie',
+    el('b','Mode'),groupe('mode',[['officiel','Officiel'],['entrainement','Entraînement']]),
+    el('p','Entraînement : vérification des mots en direct.'),
+    el('b','Temps par tour'),groupe('duree',[['0','Sans'],['120','2 min'],['180','3 min']]),lancer);
+  if(nouvelle) d.append(bouton('Annuler',fermer));
+  else d.oncancel=e=>e.preventDefault();
+}
+$('nouvelle').onclick=()=>{$('fin').close();configurer(true)};
 function demarrer(){
-  if(modeDe(graine)||fini) return verifierAmis();
-  pret=false;
-  const choisir=m=>{localStorage.setItem('septjetons-mode-'+graine,m);pret=true;fermer();dessiner();sauver();verifierAmis()};
-  boite('Choisissez le mode',el('p','Entraînement : recherche de mots en direct. Officiel : sans aide.'),
-    bouton('Mode entraînement',()=>choisir('entrainement')),bouton('Mode officiel',()=>choisir('officiel'))).oncancel=e=>e.preventDefault();
+  if(!modeDe(graine)&&!fini){pret=false;return configurer(false)}
+  const t=localStorage.getItem('septjetons-duree-'+graine);
+  if(coup==1&&t!==null) $('duree').value=t;
+  verifierAmis();
 }
 </script>
 </body>
