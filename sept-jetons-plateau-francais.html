@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sept Jetons, lettres en duplicate</title>
+<style>
+:root{--fond:#173f4a;--case:#e4ecea;--jeton:#ffd45c;--encre:#14262c;--corail:#e2604f;--ciel:#5aa9d6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fond);color:#fff;font:16px system-ui,sans-serif;max-width:520px;margin:auto;padding:10px}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+h1{font-size:22px}
+#plateau{display:grid;grid-template-columns:repeat(15,1fr);gap:2px}
+.c{aspect-ratio:1;border:0;border-radius:3px;background:var(--case);color:var(--encre);font-size:9px;font-weight:700;position:relative;display:grid;place-items:center;min-width:0}
+.d{background:#bfe0f2}.t{background:var(--ciel)}.D{background:#f6bdb3}.T{background:var(--corail)}
+.j{background:var(--jeton);color:var(--encre);font-size:min(4vw,19px);box-shadow:inset 0 -2px #c99b22}
+.n{outline:2px solid #fff}
+small{position:absolute;right:1px;bottom:0;font-size:7px}
+#chevalet{display:flex;justify-content:center;gap:6px;margin:14px 0}
+#chevalet button{width:46px;height:50px;border:0;border-radius:7px;font-size:24px;font-weight:800;position:relative}
+#chevalet small{font-size:10px;right:4px;bottom:3px}
+#chevalet .sel{transform:translateY(-8px);outline:3px solid #fff}
+.actions{display:flex;gap:8px}
+.actions button{flex:1;padding:12px;border:0;border-radius:8px;font-weight:700;background:var(--case);color:var(--encre)}
+.actions #ok{background:var(--jeton)}
+#msg{min-height:44px;margin:10px 0;text-align:center}
+ol{padding-left:24px;line-height:1.6}
+body{padding:6px}
+#plateau{gap:1px;padding:4px;background:#0c252d;border-radius:8px}
+.c{font-size:min(1.35vw,7px);line-height:1.15;text-transform:uppercase;padding:0;overflow:hidden}
+.d{background:#c5e6f7}.t{background:#2f7fb5;color:#fff}.D{background:#f7b7ac}.T{background:#c93f33;color:#fff}
+.j{background:linear-gradient(#ffe391,#ffcd3c);color:var(--encre);font-size:min(4vw,19px)}
+.etoile{font-size:15px}
+table{width:100%;border-collapse:collapse;margin:6px 0}
+td,th{padding:4px;text-align:left;border-bottom:1px solid #ffffff33;font-size:14px}
+select,input,button{font:inherit;border-radius:6px}
+.grand #plateau{width:220%}
+.grand .c{font-size:10px}
+.grand .j{font-size:24px}
+.grand small{font-size:10px}
+.grand .etoile{font-size:28px}
+#chevalet button{width:min(13vw,56px);height:58px;font-size:30px}
+.titre{font-weight:700;margin-bottom:8px}
+.sac{display:grid;grid-template-columns:repeat(9,1fr);gap:9px 7px;background:#0c252d;border-radius:10px;padding:10px 10px 8px}
+.sac span{position:relative;display:grid;place-items:center;height:30px;border-radius:6px;background:var(--case);color:var(--encre);font-weight:800;font-size:16px}
+.sac span.voy{background:var(--jeton)}
+.sac span.vide{opacity:.25}
+.sac i{position:absolute;top:-6px;right:-5px;min-width:17px;height:17px;border-radius:9px;background:var(--corail);color:#fff;font:700 11px/17px system-ui;text-align:center;padding:0 3px}
+</style>
+</head>
+<body>
+<header><h1>Sept Jetons</h1><div id="info"></div></header>
+<p style="margin-bottom:8px"><label>Ordinateur : <select id="niveau"><option value="0">Aucun (entre amis)</option><option value="0.5">Facile</option><option value="0.75" selected>Moyen</option><option value="1">Expert</option></select></label>
+<label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
+<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button></p>
+<div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
+<div style="text-align:right;margin-bottom:4px"><button id="zoom" style="padding:6px 12px">Agrandir le plateau</button></div>
+<div id="cadre" style="overflow:auto;max-height:75vh"><div id="plateau"></div></div>
+<div id="chevalet"></div>
+<div class="actions">
+  <button id="annuler">Reprendre</button>
+  <button id="passer">Passer</button>
+  <button id="ok">Valider</button>
+</div>
+<div style="text-align:center;margin-top:10px"><button id="liste" style="padding:8px">Voir tous les mots possibles</button></div>
+<div id="mots" style="max-height:260px;overflow:auto"></div>
+<p id="msg">Touchez une lettre, puis une case. Le premier mot passe par l’étoile.</p>
+<div style="margin:12px 0">
+  <input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:8px">
+  <div id="zone">
+    <h2 style="font-size:18px;margin-top:10px">Classement de cette partie</h2>
+    <button id="voir" style="padding:6px">Actualiser</button>
+    <ol id="rang"></ol>
+  </div>
+  <h2 style="font-size:18px;margin-top:10px">Statistiques des joueurs</h2>
+  <select id="joueur" style="padding:6px"></select> <button id="stats" style="padding:6px">Afficher</button>
+  <div id="fiche"></div>
+</div>
+<ol id="histo"></ol>
+<script src="config.js"></script>
+<script>
+// adresse de la base Firebase : voir config.js
+const BASE=window.BASE||'';
+// lettre: [quantité, points]  (? = joker)
+const L={A:[9,1],B:[2,3],C:[2,3],D:[3,2],E:[15,1],F:[2,4],G:[2,2],H:[2,4],I:[8,1],J:[1,8],K:[1,10],L:[5,1],M:[3,2],N:[6,1],O:[6,1],P:[2,3],Q:[1,8],R:[6,1],S:[6,1],T:[6,1],U:[6,1],V:[2,4],W:[1,10],X:[1,10],Y:[1,10],Z:[1,10],'?':[2,0]};
+// Cases bonus : disposition du plateau de référence (un quart,
+// recopié en miroir horizontal et vertical sur les 15 x 15 cases).
+// T = triple mot ; D = double mot ; t = triple lettre ; d = double lettre.
+const B={
+  '0,0':'T', '0,3':'d', '0,7':'T',
+  '1,1':'D', '1,5':'t',
+  '2,2':'D', '2,6':'d',
+  '3,0':'d', '3,3':'D', '3,7':'d',
+  '4,4':'D',
+  '5,1':'t', '5,5':'t',
+  '6,2':'d', '6,6':'d',
+  '7,0':'T', '7,3':'d', '7,7':'D'
+};
+const bonus=(r,c)=>B[Math.min(r,14-r)+','+Math.min(c,14-c)]||'';
+const NOM={
+  d:'DOUBLE<br>LETTRE',
+  t:'TRIPLE<br>LETTRE',
+  D:'DOUBLE<br>MOT',
+  T:'TRIPLE<br>MOT'
+};
+let grille=Array.from({length:15},()=>Array(15).fill(null));
+let sac=[],tirage=[],pose=[],sel=null,coup=1,total=0,fini=false;
+for(const l in L) for(let i=0;i<L[l][0];i++) sac.push(l);
+const $=id=>document.getElementById(id);
+const DICO=new Set(), ARBRE={};
+let totalOrdi=0, pret=false, reste=null;
+const graine=(parseInt(location.hash.slice(1),10)>>>0)||(Math.random()*1e9|0)+1;
+try{history.replaceState(null,'','#'+graine)}catch(e){}
+const CLE='septjetons-'+graine;
+let etat=graine;
+function hasard(){
+  etat=etat+0x6D2B79F5|0;
+  let t=Math.imul(etat^etat>>>15,1|etat);
+  t^=t+Math.imul(t^t>>>7,61|t);
+  return ((t^t>>>14)>>>0)/4294967296;
+}
+function sauver(){
+  try{
+    localStorage.setItem(CLE,JSON.stringify({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste,msg:$('msg').textContent,
+      histo:histo,bilanJ,niveau:$('niveau').value,duree:$('duree').value}));
+  }catch(e){}
+}
+function reprendrePartie(){
+  let d;
+  try{d=JSON.parse(localStorage.getItem(CLE))}catch(e){}
+  if(!d) return false;
+  ({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste}=d);
+  $('niveau').value=d.niveau;$('duree').value=d.duree;
+  d.histo.forEach(ajouter);
+  bilanJ=d.bilanJ||bilanJ;
+  return true;
+}
+let histo=[], bilanJ={top:0,tops:0,scrabbles:0,mot:'',motPts:0};
+function ajouter(texte){
+  histo.push(texte);
+  const li=document.createElement('li');
+  li.textContent=texte;
+  $('histo').append(li);
+}
+const voy=l=>'AEIOUY?'.includes(l), cons=l=>!'AEIOU'.includes(l);
+
+function piocher(){
+  const min=coup<16?2:1;
+  const ok=t=>t.filter(voy).length>=min && t.filter(cons).length>=min;
+  if(!ok([...sac,...tirage])){fini=true;return}
+  let rejets=0;
+  do{
+    if(rejets){sac.push(...tirage);tirage=[]}
+    while(tirage.length<7&&sac.length) tirage.push(sac.splice(hasard()*sac.length|0,1)[0]);
+  }while(!ok(tirage)&&++rejets<200);
+}
+
+const pct=(a,b)=>b?Math.round(100*a/b)+' %':'-';
+function dessiner(){
+  $('plateau').innerHTML='';
+  for(let r=0;r<15;r++) for(let c=0;c<15;c++){
+    const b=document.createElement('button'), p=pose.find(p=>p.r==r&&p.c==c), j=p||grille[r][c], x=bonus(r,c);
+    b.className='c '+x+(j?' j':'')+(p?' n':'');
+    if(j) b.innerHTML=j.l+'<small>'+j.v+'</small>';
+    else if(r==7&&c==7){b.textContent='★';b.classList?.add('etoile')}
+    else b.innerHTML=NOM[x]||'';
+    b.onclick=()=>toucher(r,c);
+    $('plateau').append(b);
+  }
+  $('chevalet').innerHTML='';
+  tirage.forEach((l,i)=>{
+    const b=document.createElement('button');
+    b.className='j'+(sel===i?' sel':'');
+    b.innerHTML=l+'<small>'+L[l][1]+'</small>';
+    if(pose.some(p=>p.i===i)) b.style.visibility='hidden';
+    b.onclick=()=>{sel=i;dessiner()};
+    $('chevalet').append(b);
+  });
+  const avecOrdi=+$('niveau').value>0, ref=avecOrdi?totalOrdi:bilanJ.top;
+  $('info').textContent='Coup '+coup+', vous '+total+(avecOrdi?', ordi ':', top ')+ref+' ('+pct(total,ref)+')';
+  const n={};
+  sac.forEach(l=>n[l]=(n[l]||0)+1);
+  $('lettres').innerHTML='<div class="titre">Dans le sac : '+sac.length+' lettres</div><div class="sac">'+
+    Object.keys(L).map(l=>'<span class="'+(n[l]?(voy(l)&&l!='?'?'voy':''):'vide')+'">'+(l=='?'?'★':l)+'<i>'+(n[l]||0)+'</i></span>').join('')+'</div>';
+}
+
+function toucher(r,c){
+  if(fini||!pret) return;
+  const k=pose.findIndex(p=>p.r==r&&p.c==c);
+  if(k>=0) pose.splice(k,1);
+  else if(sel!==null&&!grille[r][c]){
+    let l=tirage[sel], v=L[l][1];
+    if(l=='?'){
+      l=(prompt('Quelle lettre pour le joker ?')||'').toUpperCase();
+      if(!/^[A-Z]$/.test(l)) return;
+    }
+    pose.push({r,c,l,v,i:sel});sel=null;
+  }
+  dessiner();
+}
+
+const lire=(r,c)=>r<0||c<0||r>14||c>14?null:pose.find(p=>p.r==r&&p.c==c)||grille[r][c];
+
+// Le mot qui traverse la case (r,c) dans la direction (dr,dc)
+function mot(r,c,dr,dc){
+  while(lire(r-dr,c-dc)){r-=dr;c-=dc}
+  let texte='',somme=0,mult=1,n=0,ancien=false;
+  for(;lire(r,c);r+=dr,c+=dc){
+    const j=lire(r,c), neuf=!grille[r][c], x=neuf?bonus(r,c):'';
+    somme+=j.v*(x=='d'?2:x=='t'?3:1);
+    mult*=x=='D'?2:x=='T'?3:1;
+    if(!neuf) ancien=true;
+    texte+=j.l;n++;
+  }
+  return {texte,n,pts:somme*mult,ancien};
+}
+
+function evaluer(){
+  if(!pose.length) return {err:'Posez au moins une lettre.'};
+  const {r,c}=pose[0];
+  const ligne=pose.every(p=>p.r==r), colonne=pose.every(p=>p.c==c);
+  if(!ligne&&!colonne) return {err:'Les lettres doivent être alignées.'};
+  const dirs=pose.length==1?[[0,1],[1,0]]:[ligne?[0,1]:[1,0]];
+  let mots=dirs.map(d=>mot(r,c,...d));
+  if(pose.length>1){
+    const [dr,dc]=dirs[0];
+    const fin=Math.max(...pose.map(p=>dr?p.r:p.c));
+    const debut=Math.min(...pose.map(p=>dr?p.r:p.c));
+    for(let k=debut;k<=fin;k++) if(!lire(dr?k:r,dr?c:k)) return {err:'Il y a un trou dans le mot.'};
+    pose.forEach(p=>mots.push(mot(p.r,p.c,dc,dr)));
+  }
+  mots=mots.filter(m=>m.n>1);
+  if(!mots.length) return {err:'Un mot compte au moins 2 lettres.'};
+  if(!grille[7][7]){ if(!pose.some(p=>p.r==7&&p.c==7)) return {err:'Le premier mot doit passer par l’étoile.'} }
+  else if(!mots.some(m=>m.ancien)) return {err:'Le mot doit toucher les lettres déjà posées.'};
+  const pts=mots.reduce((s,m)=>s+m.pts,0)+(pose.length==7?50:0);
+  const faux=mots.find(m=>!DICO.has(m.texte));
+  if(faux) return {err:faux.texte+' n’est pas dans le dictionnaire.'};
+  return {pts,n:pose.length,texte:mots.map(m=>m.texte).join(', ')};
+}
+
+// Tous les coups possibles avec le tirage
+function chercher(){
+  const garde=pose, coups=[], pris=[];
+  pose=[];
+  for(const [dr,dc] of [[0,1],[1,0]])
+    for(let ligne=0;ligne<15;ligne++)
+      for(let debut=0;debut<15;debut++){
+        const r=dr?debut:ligne, c=dr?ligne:debut;
+        if(!lire(r-dr,c-dc)) avancer(r,c,dr,dc,ARBRE);
+      }
+  function avancer(r,c,dr,dc,noeud){
+    if(r>14||c>14) return;
+    const g=grille[r][c];
+    if(g){const n=noeud[g.l];if(n) suite(r,c,dr,dc,n);return}
+    const vus={};
+    tirage.forEach((t,i)=>{
+      if(pris[i]||vus[t]) return;
+      vus[t]=1;
+      for(const l in (t=='?'?noeud:{[t]:1})){
+        if(l=='$'||!noeud[l]) continue;
+        pose.push({r,c,l,v:L[t][1],i});
+        const travers=mot(r,c,dc,dr);
+        if(travers.n<2||DICO.has(travers.texte)){
+          pris[i]=true;suite(r,c,dr,dc,noeud[l]);pris[i]=false;
+        }
+        pose.pop();
+      }
+    });
+  }
+  function suite(r,c,dr,dc,n){
+    if(n.$&&pose.length&&!lire(r+dr,c+dc)){
+      const e=evaluer();
+      if(!e.err) coups.push({...e,pose:pose.map(p=>({...p}))});
+    }
+    avancer(r+dr,c+dc,dr,dc,n);
+  }
+  pose=garde;
+  return coups.sort((a,b)=>b.pts-a.pts);
+}
+
+// joueur : coup validé, ou null s'il passe
+function jouer(joueur){
+  pret=false;pose=[];sel=null;$('mots').innerHTML='';dessiner();
+  $('msg').textContent='L’ordinateur réfléchit…';
+  setTimeout(()=>{
+    const coups=chercher(), top=coups[0];
+    const niveau=+$('niveau').value, vise=top?top.pts*niveau:0;
+    const ordi=coups.find(k=>k.pts<=vise)||coups[coups.length-1];
+    const moi=joueur?joueur.pts:0, lui=niveau&&ordi?ordi.pts:0;
+    total+=moi;totalOrdi+=lui;
+    if(top){
+      bilanJ.top+=top.pts;
+      if(moi>=top.pts) bilanJ.tops++;
+      if(joueur&&joueur.n==7) bilanJ.scrabbles++;
+      if(moi>bilanJ.motPts){bilanJ.mot=joueur.texte.split(',')[0];bilanJ.motPts=moi}
+    }
+    if(top){
+      top.pose.forEach(p=>grille[p.r][p.c]={l:p.l,v:p.v});
+      const utilises=top.pose.map(p=>p.i);
+      tirage=tirage.filter((_,i)=>!utilises.includes(i));
+      const bilan='Top : '+top.texte+' ('+top.pts+'). Vous : '+(joueur?joueur.texte:'rien')+' ('+moi+').'+(niveau?' Ordi : '+ordi.texte+' ('+lui+').':'');
+      ajouter(bilan);
+      $('msg').textContent=bilan;
+    }else{
+      sac.push(...tirage);tirage=[];
+      $('msg').textContent='Aucun mot possible, nouveau tirage.';
+    }
+    coup++;piocher();
+    if(fini) $('msg').textContent='Partie terminée. Vous '+total+(totalOrdi?', ordinateur '+totalOrdi:', top '+bilanJ.top)+' ('+pct(total,totalOrdi||bilanJ.top)+').';
+    pret=true;reste=null;dessiner();sauver();classement();enregistrer();
+  },50);
+}
+$('annuler').onclick=()=>{pose=[];sel=null;dessiner()};
+$('passer').onclick=()=>{if(pret&&!fini) jouer(null)};
+$('ok').onclick=()=>{
+  if(!pret||fini) return;
+  const e=evaluer();
+  if(e.err){$('msg').textContent=e.err;return}
+  jouer(e);
+};
+async function classement(){
+  if(!BASE) return;
+  const url=BASE+'/scores/'+graine;
+  try{
+    const nom=$('pseudo').value.trim();
+    if(nom&&coup>1){
+      let id=localStorage.getItem('septjetons-id');
+      if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
+      const env=await fetch(url+'/'+id+'.json',{method:'PUT',body:JSON.stringify({nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top})});
+      if(!env.ok) throw 0;
+    }
+    const rep=await fetch(url+'.json');
+    if(!rep.ok) throw 0;
+    const liste=Object.values(await rep.json()||{}).sort((a,b)=>b.total-a.total);
+    $('rang').innerHTML='';
+    for(const j of liste){
+      const li=document.createElement('li');
+      li.textContent=j.nom+' : '+j.total+' pts, '+pct(j.total,j.ordi||j.top)+(j.ordi?' de l’ordi':' du top')+' ('+j.coup+' coups)';
+      $('rang').append(li);
+    }
+  }catch(e){$('rang').textContent='Classement indisponible pour le moment.'}
+}
+try{$('pseudo').value=localStorage.getItem('septjetons-pseudo')||''}catch(e){}
+$('pseudo').onchange=()=>{try{localStorage.setItem('septjetons-pseudo',$('pseudo').value)}catch(e){}classement();enregistrer().then(chargerJoueurs)};
+$('voir').onclick=classement;
+if(!BASE) $('zone').textContent='Pour voir les scores de vos amis, ajoutez l’adresse Firebase dans config.js.';
+const cle=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const local=()=>{try{return JSON.parse(localStorage.getItem('septjetons-stats'))||{}}catch(e){return {}}};
+let joueurs={};
+async function enregistrer(){
+  const nom=$('pseudo').value.trim(), k=cle(nom);
+  if(!k||coup<2) return;
+  const fiche={nom,total,ordi:totalOrdi,coups:coup-1,fini,date:new Date().toISOString().slice(0,10),...bilanJ};
+  const tout=local();
+  (tout[k]=tout[k]||{})[graine]=fiche;
+  try{localStorage.setItem('septjetons-stats',JSON.stringify(tout))}catch(e){}
+  if(BASE) try{await fetch(BASE+'/joueurs/'+k+'/'+graine+'.json',{method:'PUT',body:JSON.stringify(fiche)})}catch(e){}
+}
+async function chargerJoueurs(){
+  joueurs=local();
+  if(BASE) try{
+    const r=await fetch(BASE+'/joueurs.json');
+    if(r.ok) joueurs=await r.json()||{};
+  }catch(e){}
+  const choix=$('joueur').value||cle($('pseudo').value);
+  $('joueur').innerHTML='';
+  for(const k in joueurs){
+    const o=document.createElement('option');
+    o.value=k;o.textContent=Object.values(joueurs[k])[0].nom;
+    $('joueur').append(o);
+  }
+  if(joueurs[choix]) $('joueur').value=choix;
+}
+function ligne(table,cases){
+  const tr=document.createElement('tr');
+  for(const c of cases){const td=document.createElement('td');td.textContent=c;tr.append(td)}
+  table.append(tr);
+}
+async function afficher(){
+  await chargerJoueurs();
+  const f=$('fiche'), parties=Object.values(joueurs[$('joueur').value]||{});
+  f.innerHTML='';
+  if(!parties.length){f.textContent='Pas encore de statistiques. Tapez un pseudo et jouez un coup.';return}
+  const somme=c=>parties.reduce((s,p)=>s+(+p[c]||0),0);
+  const meilleur=parties.reduce((a,b)=>b.motPts>a.motPts?b:a);
+  const t=document.createElement('table');
+  [['Parties',parties.length],['Parties terminées',parties.filter(p=>p.fini).length],['Coups joués',somme('coups')],
+   ['Points',somme('total')],['Points face à l’ordinateur',pct(parties.filter(p=>p.ordi).reduce((s,p)=>s+p.total,0),somme('ordi'))],['Réussite par rapport au top',pct(somme('total'),somme('top'))],['Tops trouvés',somme('tops')],
+   ['Coups avec les 7 lettres',somme('scrabbles')],['Meilleur coup',meilleur.mot?meilleur.mot+' ('+meilleur.motPts+' pts)':'-'],
+   ['Meilleur score',Math.max(...parties.map(p=>p.total))]].forEach(l=>ligne(t,l));
+  const h=document.createElement('table');
+  ligne(h,['Date','Coups','Points','% ordi','% du top']);
+  parties.sort((a,b)=>b.date.localeCompare(a.date)).forEach(p=>ligne(h,[p.date.split('-').reverse().join('/'),p.coups,p.total,pct(p.total,p.ordi),pct(p.total,p.top)]));
+  f.append(t,h);
+}
+$('stats').onclick=afficher;
+chargerJoueurs();
+const repris=reprendrePartie();
+if(!repris) piocher();
+dessiner();
+setInterval(()=>{
+  const duree=+$('duree').value;
+  if(!pret||fini||!duree){$('chrono').textContent='';return}
+  if(reste===null) reste=duree;
+  if(!document.hidden) reste--;
+  $('chrono').textContent=Math.floor(Math.max(reste,0)/60)+':'+String(Math.max(reste,0)%60).padStart(2,'0');
+  sauver();
+  if(reste<=0){
+    const e=evaluer();
+    jouer(e.err?null:e);
+  }
+},1000);
+$('duree').onchange=()=>{reste=null;sauver()};
+$('niveau').onchange=()=>{sauver();dessiner()};
+$('zoom').onclick=()=>{
+  const c=$('cadre'), grand=c.classList.toggle('grand');
+  $('zoom').textContent=grand?'Voir tout le plateau':'Agrandir le plateau';
+  if(grand){c.scrollLeft=(c.scrollWidth-c.clientWidth)/2;c.scrollTop=(c.scrollHeight-c.clientHeight)/2}
+};
+$('liste').onclick=()=>{
+  if(!pret||fini) return;
+  $('mots').textContent='Recherche…';
+  setTimeout(()=>{
+    const vus=new Set(), coups=chercher().filter(k=>!vus.has(k.texte)&&vus.add(k.texte));
+    $('mots').innerHTML='';
+    if(!coups.length) $('mots').textContent='Aucun mot possible.';
+    for(const k of coups){
+      const b=document.createElement('button');
+      b.textContent=k.texte+' : '+k.pts+' pts';
+      b.style.cssText='display:block;width:100%;padding:6px;margin-top:2px';
+      b.onclick=()=>{pose=k.pose.map(p=>({...p}));sel=null;dessiner()};
+      $('mots').append(b);
+    }
+  },50);
+};
+$('nouvelle').onclick=()=>{location.hash='';location.reload()};
+$('partager').onclick=()=>{
+  const url=location.href;
+  if(navigator.share) navigator.share({title:'Sept Jetons',url}).catch(()=>{});
+  else navigator.clipboard.writeText(url).then(()=>$('msg').textContent='Lien copié.').catch(()=>$('msg').textContent=url);
+};
+window.onhashchange=()=>location.reload();
+$('msg').textContent='Chargement du dictionnaire…';
+fetch('dictionnaire.txt').then(r=>{if(!r.ok) throw 0;return r.text()}).then(t=>{
+  for(const m of t.split('\n')){
+    DICO.add(m);
+    let n=ARBRE;
+    for(const l of m) n=n[l]||(n[l]={});
+    n.$=1;
+  }
+  pret=true;
+  classement();
+  if(fini) $('msg').textContent='Partie terminée. Vous '+total+', ordinateur '+totalOrdi+'.';
+  else $('msg').textContent='Touchez une lettre, puis une case. Le premier mot passe par l’étoile.';
+}).catch(()=>$('msg').textContent='Dictionnaire introuvable : ajoutez dictionnaire.txt à côté de sept-jetons.html.');
+</script>
+</body>
+</html>
