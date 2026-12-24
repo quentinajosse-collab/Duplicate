@@ -104,15 +104,29 @@ tr.top-trouve td{background:#ffedb3}
 #fenetre-stats{margin:auto;width:min(94vw,440px);max-height:90vh;border:0}
 #fenetre-stats::backdrop{background:#06151acc}
 #fenetre-stats button{width:100%;margin-top:6px;font-weight:700}
+.boite{margin:auto;width:min(94vw,440px);max-height:85vh;overflow:auto;border:0;color:var(--encre)}
+.boite::backdrop,#fenetre-stats::backdrop{background:#06151acc}
+.boite button,.boite select,.boite input{padding:9px 12px;margin:4px 2px;border:1px solid #14262c33;border-radius:8px;background:#fff;color:var(--encre)}
+.alpha{display:grid;grid-template-columns:repeat(6,1fr)}.boite .alpha button{background:var(--jeton);font-weight:800;font-size:20px}
+.grand{font-size:34px;font-weight:800;text-align:center}
+.tour header button{border:0;padding:3px 9px;background:var(--jeton);color:var(--encre);font-weight:700}
+.c.vu{background:var(--corail);color:#fff;font-size:min(4vw,19px)}
+body.attente #chevalet,body.attente .actions{visibility:hidden}
+.bulle{background:#fff;color:var(--encre);border-radius:8px;padding:8px;font-size:13px}
+#bilan-general table{display:grid;grid-template-columns:1fr 1fr;gap:8px}#bilan-general tbody{display:contents}
+#bilan-general tr{display:flex;flex-direction:column-reverse;justify-content:flex-end;background:linear-gradient(135deg,#173f4a,#2f7fb5);color:#fff;border-radius:12px;padding:10px;text-align:center}
+#bilan-general td{border:0;text-align:center;padding:2px}#bilan-general td.num{font-size:20px;font-weight:800;color:var(--jeton)}
 </style>
 </head>
 <body>
-<header><h1>Sept Jetons</h1><div id="info"></div></header>
-<p style="margin-bottom:8px"><label>Ordinateur : <select id="niveau"><option value="-1">Aucun : solo, mes mots restent</option><option value="0">Aucun : entre amis (le top est posé)</option><option value="0.5">Facile</option><option value="0.75" selected>Moyen</option><option value="1">Expert</option></select></label>
-<label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
-<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="voir-stats">Statistiques</button> <button id="installer" hidden>Installer l’application</button></p>
+<header><h1>Sept Jetons</h1><input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:6px;width:45%"></header>
+<div id="info" style="margin-bottom:6px"></div>
+<p style="margin-bottom:8px"><select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
+<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="voir-histo">Historique</button> <button id="voir-stats">Statistiques</button> <button id="installer" hidden>Installer l’application</button></p>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
 <div id="marque"></div>
+<div id="essai" hidden><input id="mot-essai" placeholder="Ce mot existe-t-il ?" autocomplete="off" style="padding:8px;width:100%;margin-bottom:4px"><p id="rep-essai"></p></div>
+<button id="retour" hidden style="width:100%;padding:8px;margin-bottom:4px">Revenir au jeu</button>
 <div id="plateau"></div>
 <div id="chevalet"></div>
 <div class="actions">
@@ -122,8 +136,9 @@ tr.top-trouve td{background:#ffedb3}
 </div>
 <p id="msg">Touchez une lettre, puis une case. Le premier mot passe par l’étoile.</p>
 <section class="carte"><h2>Feuille de match</h2><div id="feuille"></div></section>
-<section class="carte"><h2>Historique des parties</h2><div id="historique"></div></section>
-<section class="carte" id="revue"><h2>Mots valables d’un tour joué</h2>
+<dialog id="fen-histo" class="carte boite"><h2>Historique des parties</h2><div id="historique"></div><form method="dialog"><button>Fermer</button></form></dialog>
+<dialog id="boite" class="carte boite"></dialog>
+<section class="carte" id="revue" hidden><h2>Mots valables d’un tour joué</h2>
   <div class="ligne"><select id="tour" aria-label="Tour"></select><button id="liste">Voir les mots</button></div>
   <div class="ligne"><input id="verif" placeholder="Vérifier un mot" aria-label="Vérifier un mot" autocapitalize="characters" autocomplete="off"></div>
   <p id="verdict"></p><div id="mini" hidden></div><div id="mots"></div>
@@ -131,7 +146,6 @@ tr.top-trouve td{background:#ffedb3}
 <dialog id="fin"></dialog>
 <dialog id="fenetre-stats" class="carte"><h2>Mes statistiques</h2><div id="bilan-general"></div><button id="fermer-stats">Fermer</button></dialog>
 <div style="margin:12px 0">
-  <input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:8px">
   <div id="zone">
     <h2 style="font-size:18px;margin-top:10px">Classement de cette partie</h2>
     <button id="voir" style="padding:6px">Actualiser</button>
@@ -217,11 +231,12 @@ function feuille(){
   for(const t of [...tours].reverse()){
     const trouve=t.top&&t.moi&&t.moi.pts>=t.top.pts;
     const bloc=el('div',null,'tour'+(trouve?' trouve':'')), tete=el('header');
-    tete.append(el('span','Tour '+t.n),tuiles(t.tirage),el('strong','Total '+t.cumul));
+    tete.append(el('span','Tour '+t.n),tuiles(t.tirage),bouton('Mots',()=>motsDuTour(t.n)),el('strong','Total '+t.cumul));
     bloc.append(tete);
     const rang=(qui,m,defaut,classe)=>{
       const d=el('div',null,'rang'+(classe?' '+classe:'')), mot=el('span',m?m.mot:defaut,'mot');
       if(m&&m.pos) mot.append(el('small','Case '+m.pos));
+      if(m&&m.pos){mot.style.cursor='pointer';mot.onclick=()=>voirMot(t.n,m.mot,m.pos)}
       d.append(el('span',qui,'qui'),mot,el('span',(m?m.pts:0)+' pts','pts'));
       bloc.append(d);
     };
@@ -253,12 +268,13 @@ function bilanFin(){
    ['Meilleur coup',bilanJ.mot?bilanJ.mot+', '+bilanJ.motPts+' pts':'-']].forEach(([a,b])=>dl.append(el('dt',a),el('dd',b)));
   d.append(dl);
   if(tours.length){
-    const barres=el('div',null,'barres');
+    const barres=el('div',null,'barres'), bulle=el('p','Touchez une barre pour le détail.','bulle');
     for(const t of tours){
       const r=t.top&&t.moi?t.moi.pts/t.top.pts:0, i=el('i',null,r>=1?'plein':'');
-      i.style.height=100*r+'%';i.title='Tour '+t.n+' : '+Math.round(100*r)+' %';barres.append(i);
+      i.style.height=100*r+'%';
+      i.onclick=i.onmouseenter=()=>{bulle.textContent='Tour '+t.n+' : '+(t.moi?t.moi.mot+' '+t.moi.pts:'passé 0')+' pts. Top : '+(t.top?t.top.mot+' '+t.top.pts:0)+' pts ('+Math.round(100*r)+' %)'};i.title='Tour '+t.n+' : '+Math.round(100*r)+' %';barres.append(i);
     }
-    d.append(el('p','Votre part du top, tour par tour (jaune : top trouvé)'),barres);
+    d.append(el('p','Votre part du top, tour par tour (jaune : top trouvé)'),barres,bulle);
   }
   const revoir=el('button','Revoir la partie'), autre=el('button','Nouvelle partie');
   revoir.onclick=()=>d.close();autre.onclick=()=>$('nouvelle').click();
@@ -385,7 +401,7 @@ function evaluer(){
   else if(!mots.some(m=>m.ancien)) return {err:'Le mot doit toucher les lettres déjà posées.'};
   const pts=mots.reduce((s,m)=>s+m.pts,0)+(pose.length==7?50:0);
   const faux=mots.find(m=>!DICO.has(m.texte));
-  if(faux) return {pts:0,faux:true,n:pose.length,texte:faux.texte+', non valide'};
+  if(faux) return {pts:0,brut:pts,faux:true,n:pose.length,texte:faux.texte+', non valide'};
   return {pts,n:pose.length,texte:mots.map(m=>m.texte).join(', ')};
 }
 
@@ -472,7 +488,7 @@ function jouer(joueur){
     coup++;ordre=[];jour=new Date().toISOString().slice(0,10);piocher();
     if(fini) $('msg').textContent='Partie terminée. Vous '+total+(totalOrdi?', ordinateur '+totalOrdi:', top '+bilanJ.top)+' ('+pct(total,totalOrdi||bilanJ.top)+').';
     pret=true;reste=null;dessiner();feuille();sauver();historique();classement();enregistrer();
-    if(fini) bilanFin();
+    resultat();
   },50);
 }
 $('annuler').onclick=()=>{pose=[];sel=null;dessiner()};
@@ -504,7 +520,7 @@ async function classement(){
   const url=BASE+'/scores/'+graine;
   try{
     const nom=$('pseudo').value.trim();
-    if(nom&&coup>1&&!solo()){
+    if(nom&&!solo()){
       let id=localStorage.getItem('septjetons-id');
       if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
       const fiche={nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top};
@@ -586,7 +602,6 @@ $('stats').onclick=afficher;
 chargerJoueurs();
 const repris=reprendrePartie();
 if(!repris){
-  try{const v=localStorage.getItem('septjetons-niveau');if(v!==null) $('niveau').value=v}catch(e){}
   piocher();
 }
 // Glisser-déposer des lettres
@@ -787,7 +802,149 @@ fetch('dictionnaire.txt?v=3').then(r=>{if(!r.ok) throw 0;return r.text()}).then(
   feuille();
   if(fini){$('msg').textContent='Partie terminée.';bilanFin()}
   else $('msg').textContent='Touchez une lettre, puis une case. Le premier mot passe par l’étoile.';
+  demarrer();
 }).catch(()=>$('msg').textContent='Dictionnaire introuvable : ajoutez dictionnaire.txt à côté de sept-jetons.html.');
+
+const modeDe=n=>{try{return localStorage.getItem('septjetons-mode-'+n)}catch(e){return null}};
+let apercu=null, attente=false, tri='date';
+function bouton(t,f){const b=el('button',t);b.type='button';b.onclick=f;return b}
+function boite(titre,...n){const d=$('boite');d.oncancel=d.onclose=null;d.innerHTML='';d.append(el('h2',titre),...n);if(!d.open)d.showModal();return d}
+const fermer=()=>$('boite').close();
+
+const dessinerBase=dessiner;
+dessiner=function(){
+  dessinerBase();
+  const train=modeDe(graine)=='entrainement';
+  $('essai').hidden=!train;$('retour').hidden=!apercu;
+  if(apercu){
+    const t=tours.find(t=>t.n==apercu.n), plat={};
+    t.g.forEach(([r,c,l])=>plat[r+','+c]=l);
+    const h=/^[A-O]/.test(apercu.pos), r0='ABCDEFGHIJKLMNO'.indexOf(apercu.pos.match(/[A-O]/)[0]), c0=+apercu.pos.match(/\d+/)[0]-1;
+    const vu={};[...apercu.mot.split(',')[0]].forEach((l,k)=>vu[(r0+(h?0:k))+','+(c0+(h?k:0))]=l);
+    for(const b of $('plateau').children){
+      const k=b.dataset.r+','+b.dataset.c, x=bonus(+b.dataset.r,+b.dataset.c), l=vu[k]||plat[k];
+      b.className='c '+x+(vu[k]?' vu':l?' j':'');
+      if(l) b.textContent=l; else b.innerHTML=NOM[x]||'';
+    }
+  }else if(pose.length&&pret){
+    const e=evaluer();
+    $('msg').textContent=e.err?e.err:train?(e.faux?e.texte:e.texte+' : '+e.pts+' pts'):'Votre coup : '+(e.faux?e.brut:e.pts)+' pts';
+  }
+};
+function voirMot(n,mot,pos){apercu={n,mot,pos};fermer();dessiner();$('plateau').scrollIntoView({block:'center',behavior:'smooth'})}
+$('retour').onclick=()=>{apercu=null;dessiner()};
+const toucherBase=toucher;
+toucher=function(r,c){
+  if(apercu){apercu=null;dessiner();return}
+  const i=sel;
+  if(!pret||fini||i===null||tirage[i]!='?'||lire(r,c)) return toucherBase(r,c);
+  const g=el('div',null,'alpha');
+  for(const l of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') g.append(bouton(l,()=>{pose.push({r,c,l,v:0,i});sel=null;fermer();dessiner()}));
+  boite('Choisissez la lettre du joker',g,bouton('Annuler',fermer));
+};
+
+const net=q=>q.trim().toUpperCase().normalize('NFD').replace(/[^A-Z]/g,'');
+async function definir(m,zone){
+  zone.textContent=m+' : valide. Recherche de la définition…';
+  try{
+    const api='https://fr.wiktionary.org/w/api.php?format=json&origin=*&';
+    const o=await (await fetch(api+'action=opensearch&limit=10&search='+m.toLowerCase())).json();
+    const titre=o[1].find(t=>net(t)==m&&t==t.toLowerCase());
+    const p=await (await fetch(api+'action=parse&prop=text&page='+encodeURIComponent(titre))).json();
+    const li=new DOMParser().parseFromString(p.parse.text['*'],'text/html').querySelector('ol').children;
+    zone.textContent=titre+' (Wiktionnaire)';
+    for(const x of [...li].slice(0,3)){x.querySelectorAll('ul,ol,dl,sup,style').forEach(e=>e.remove());zone.append(el('small','• '+x.textContent.trim()))}
+  }catch(e){zone.textContent=m+' : valide, définition introuvable.'}
+}
+let minuteur;
+function chercherMot(q,zone,avant){
+  clearTimeout(minuteur);const m=net(q);
+  zone.style.whiteSpace='pre-line';
+  zone.textContent=!m?'':DICO.has(m)?m+' : valide':m+' : absent du dictionnaire';
+  if(DICO.has(m)) minuteur=setTimeout(async()=>{await definir(m,zone);if(avant)zone.prepend(avant)},600);
+}
+$('mot-essai').oninput=e=>chercherMot(e.target.value,$('rep-essai'));
+function motsDuTour(n){
+  const tous=calculer(n), champ=el('input'), rep=el('p'), liste=el('div');
+  champ.placeholder='Vérifier un mot';
+  const remplir=q=>{liste.innerHTML='';for(const k of tous.filter(k=>k.mot.startsWith(q))){const b=bouton(k.mot+' ('+k.pos+') '+k.pts+' pts',()=>voirMot(n,k.mot,k.pos));b.style.width='100%';liste.append(b)}};
+  champ.oninput=()=>{const q=net(champ.value);remplir(q);chercherMot(champ.value,rep,!q?'':tous.some(k=>k.mot==q)?'Jouable à ce tour. ':'Non jouable à ce tour. ')};
+  remplir('');
+  boite(tous.length+' mots au tour '+n,champ,rep,liste,bouton('Fermer',fermer));
+}
+
+function resultat(){
+  const t=tours[tours.length-1], moi=t.moi?t.moi.pts:0, top=t.top?t.top.pts:0;
+  apercu=null;dessiner();pret=false;$('plateau').scrollIntoView({block:'center'});
+  const d=boite('Tour '+t.n,el('p',t.moi?t.moi.mot:'Passé','grand'),el('p',moi+' pts'),
+    el('p','Top : '+(t.top?t.top.mot+' ('+t.top.pos+'), '+top+' pts':'aucun')),el('p',pct(moi,top)+' du top','grand'),bouton('Continuer',fermer));
+  d.onclose=async()=>{d.onclose=null;pret=true;if(fini){await classement();bilanFin()}else verifierAmis()};
+}
+let ignores=new Set();
+async function verifierAmis(){
+  await classement();
+  const retard=fini?[]:amis.filter(a=>a.coup<coup-1&&!ignores.has(a.nom));
+  if(!retard.length){if(attente){attente=false;pret=true;document.body.classList.remove('attente');$('msg').textContent='À vous de jouer.'}return}
+  attente=true;pret=false;document.body.classList.add('attente');
+  $('msg').textContent='En attente de '+retard.map(a=>a.nom).join(', ')+'… ';
+  $('msg').append(bouton('Ne plus attendre',()=>{retard.forEach(a=>ignores.add(a.nom));verifierAmis()}));
+}
+setInterval(()=>{if(attente&&!document.hidden) verifierAmis()},4000);
+
+async function partagerPartie(n){
+  const d=JSON.parse(localStorage.getItem('septjetons-'+n)), nom=$('pseudo').value.trim()||(prompt('Votre pseudo ?')||'').trim();
+  if(!nom) return;
+  $('pseudo').value=nom;$('pseudo').onchange();
+  const url=location.href.split('#')[0]+'#'+n;
+  try{
+    let id=localStorage.getItem('septjetons-id');
+    if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
+    const r=await fetch(BASE+'/scores/'+n+'/'+id+'.json',{method:'PUT',body:JSON.stringify({nom,total:d.total,coup:d.coup-1,ordi:0,top:d.bilanJ.top,tours:d.tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul}))})});
+    if(!r.ok) throw 0;
+  }catch(e){alert('Feuille de match non envoyée : seul le lien sera partagé.')}
+  const texte=nom+' a fait '+d.total+' pts. Feras-tu mieux ?';
+  if(navigator.share) navigator.share({title:'Sept Jetons',text:texte,url}).catch(()=>{});
+  else navigator.clipboard.writeText(texte+' '+url).then(()=>alert('Lien copié.')).catch(()=>prompt('Lien à copier',url));
+}
+function supprimer(n){
+  if(!confirm('Supprimer cette partie de l’historique ?')) return;
+  const tout=local();for(const k in tout) delete tout[k][n];
+  localStorage.setItem('septjetons-stats',JSON.stringify(tout));
+  localStorage.removeItem('septjetons-'+n);localStorage.removeItem('septjetons-mode-'+n);
+  const k=cle($('pseudo').value);
+  if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
+  if(n===graine) $('nouvelle').click(); else historique();
+}
+historique=function(){
+  const h=$('historique'), parties=[];h.innerHTML='';
+  for(const k of Object.keys(localStorage)){
+    const m=k.match(/^septjetons-(\d+)$/);if(!m) continue;
+    try{const d=JSON.parse(localStorage.getItem(k));if(d&&d.coup>1) parties.push({...d,n:+m[1]})}catch(e){}
+  }
+  statistiques(parties);
+  const s=el('select');
+  for(const [v,t] of [['date','Plus récentes'],['vieux','Plus anciennes'],['score','Meilleurs scores'],['pct','Meilleur % du top']]){const o=el('option',t);o.value=v;s.append(o)}
+  s.value=tri;s.onchange=()=>{tri=s.value;historique()};h.append(s);
+  const taux=p=>p.total/(p.bilanJ.top||1), j=p=>p.jour||'';
+  parties.sort({date:(a,b)=>j(b).localeCompare(j(a)),vieux:(a,b)=>j(a).localeCompare(j(b)),score:(a,b)=>b.total-a.total,pct:(a,b)=>taux(b)-taux(a)}[tri]);
+  for(const p of parties){
+    const bloc=el('div',null,'tour'), tete=el('header'), corps=el('div',null,'part');
+    tete.append(el('span',p.jour?new Date(p.jour+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'Date inconnue'),el('strong',p.total+' pts'));
+    corps.append(el('div',[pct(p.total,p.bilanJ.top)+' du top',(p.coup-1)+' coups',modeDe(p.n)=='entrainement'?'entraînement':'officiel',p.fini?'terminée':'en cours'].join(' · ')),
+      bouton(p.fini?'Revoir':'Reprendre',()=>{if(p.n===graine)$('fen-histo').close();else location.hash=p.n}),bouton('Partager',()=>partagerPartie(p.n)),bouton('Supprimer',()=>supprimer(p.n)));
+    bloc.append(tete,corps);h.append(bloc);
+  }
+};
+$('voir-histo').onclick=()=>{historique();$('fen-histo').showModal()};
+$('partager').onclick=()=>partagerPartie(graine);
+
+function demarrer(){
+  if(modeDe(graine)||fini) return verifierAmis();
+  pret=false;
+  const choisir=m=>{localStorage.setItem('septjetons-mode-'+graine,m);pret=true;fermer();dessiner();sauver();verifierAmis()};
+  boite('Choisissez le mode',el('p','Entraînement : recherche de mots en direct. Officiel : sans aide.'),
+    bouton('Mode entraînement',()=>choisir('entrainement')),bouton('Mode officiel',()=>choisir('officiel'))).oncancel=e=>e.preventDefault();
+}
 </script>
 </body>
 </html>
