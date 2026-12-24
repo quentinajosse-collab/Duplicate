@@ -124,14 +124,19 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 .choix{display:flex;gap:6px;margin:6px 0 14px}.boite .choix button{flex:1;margin:0;font-weight:700}
 .boite .choix button.actif{background:var(--fond);color:#fff}
 .boite button.lancer{width:100%;margin:4px 0;background:var(--jeton);font-weight:800;font-size:17px}
+#accueil{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--fond);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px}
+#accueil[hidden]{display:none}#accueil h1{color:#fff;font-size:38px;margin:0 0 18px}
+#accueil button{width:min(100%,320px);padding:15px;border:1px solid #ffffff33;border-radius:14px;background:#ffffff14;color:#fff;font-size:17px;font-weight:700}
+#accueil .jouer{background:var(--jeton);color:var(--encre);border:0}
 </style>
 </head>
 <body>
 <header><h1>Sept Jetons</h1><input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:6px;width:45%"></header>
 <div id="info" style="margin-bottom:6px"></div>
 <select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><select id="duree" hidden><option value="0"></option><option value="120"></option><option value="180" selected></option></select>
+<div id="accueil" hidden><h1>Sept Jetons</h1><button id="a-nouvelle" class="jouer">▶ Nouvelle partie</button><button id="a-reprendre">⏯ Reprendre la dernière partie</button><button id="a-histo">🕘 Historique</button><button id="a-stats">📊 Statistiques</button></div>
 <nav class="barre">
-<button id="nouvelle" class="jouer">▶ Nouvelle partie</button><b id="chrono"></b>
+<button id="maison"><span>🏠</span>Accueil</button><button id="nouvelle" class="jouer">▶ Nouvelle partie</button><b id="chrono"></b>
 <button id="recommencer"><span>🔄</span>Recommencer</button><button id="voir-histo"><span>🕘</span>Historique</button><button id="voir-stats"><span>📊</span>Stats</button><button id="partager"><span>📤</span>Partager</button><button id="installer" hidden><span>📲</span>Installer</button>
 </nav>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
@@ -203,10 +208,10 @@ const $=id=>document.getElementById(id);
 const DICO=new Set(), ARBRE={};
 let totalOrdi=0, pret=false, reste=null;
 const derniere=()=>{try{return +localStorage.getItem('septjetons-derniere')}catch(e){return 0}};
-const graine=(parseInt(location.hash.slice(1),10)>>>0)||derniere()||(Math.random()*1e9|0)+1;
-try{history.replaceState(null,'','#'+graine)}catch(e){}
+const accueil=!(parseInt(location.hash.slice(1),10)>>>0);
+const graine=(parseInt(location.hash.slice(1),10)>>>0)||(Math.random()*1e9|0)+1;
 const CLE='septjetons-'+graine;
-try{localStorage.setItem('septjetons-derniere',graine)}catch(e){}
+try{if(!accueil) localStorage.setItem('septjetons-derniere',graine)}catch(e){}
 let etat=graine;
 function hasard(){
   etat=etat+0x6D2B79F5|0;
@@ -531,7 +536,7 @@ async function classement(){
   const url=BASE+'/scores/'+graine;
   try{
     const nom=$('pseudo').value.trim();
-    if(nom&&!solo()){
+    if(nom&&!solo()&&!accueil){
       let id=localStorage.getItem('septjetons-id');
       if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
       const fiche={nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top};
@@ -894,7 +899,9 @@ function resultat(){
 let ignores=new Set();
 async function verifierAmis(){
   await classement();
-  const retard=fini?[]:amis.filter(a=>a.coup<coup-1&&!ignores.has(a.nom));
+  const duo=localStorage.getItem('septjetons-jeu-'+graine);
+  const attendus=amis.length?amis:duo=='ami'&&$('pseudo').value.trim()?[{nom:'votre ami',coup:0}]:[];
+  const retard=fini||duo=='solo'?[]:attendus.filter(a=>a.coup<coup-1&&!ignores.has(a.nom));
   if(!retard.length){if(attente){attente=false;pret=true;document.body.classList.remove('attente');$('msg').textContent='À vous de jouer.'}return}
   attente=true;pret=false;document.body.classList.add('attente');
   $('msg').textContent='En attente de '+retard.map(a=>a.nom).join(', ')+'… ';
@@ -921,7 +928,7 @@ function supprimer(n){
   if(!confirm('Supprimer cette partie de l’historique ?')) return;
   const tout=local();for(const k in tout) delete tout[k][n];
   localStorage.setItem('septjetons-stats',JSON.stringify(tout));
-  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','debut-','temps-']) localStorage.removeItem('septjetons-'+x+n);
+  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-']) localStorage.removeItem('septjetons-'+x+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
   if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
@@ -949,8 +956,25 @@ historique=function(){
 $('voir-histo').onclick=()=>{historique();$('fen-histo').showModal()};
 $('partager').onclick=()=>partagerPartie(graine);
 
+function inviter(n,suite){
+  const nom=el('input');nom.placeholder='Votre pseudo';nom.maxLength=20;nom.value=$('pseudo').value;nom.style.width='100%';
+  const valider=()=>{
+    if(!nom.value.trim()){nom.focus();return false}
+    $('pseudo').value=nom.value.trim();$('pseudo').onchange();return true;
+  };
+  const url=location.href.split('#')[0]+'#'+n, info=el('p','Envoyez le lien, puis commencez.');
+  const envoi=bouton('📤 Envoyer l’invitation',()=>{
+    if(!valider()) return;
+    const texte=$('pseudo').value+' vous invite à une partie de Sept Jetons.';
+    if(navigator.share) navigator.share({title:'Sept Jetons',text:texte,url}).catch(()=>{});
+    else navigator.clipboard.writeText(url).then(()=>info.textContent='Lien copié.').catch(()=>prompt('Lien à copier',url));
+  });
+  const go=bouton('▶ Jouer',()=>{if(valider()) suite()});
+  envoi.className=go.className='lancer';
+  boite('Jouer avec un ami',nom,info,envoi,go).oncancel=e=>e.preventDefault();
+}
 function configurer(nouvelle){
-  const c={mode:modeDe(graine)||'officiel',duree:$('duree').value};
+  const c={mode:modeDe(graine)||'officiel',duree:$('duree').value,jeu:nouvelle?'solo':localStorage.getItem('septjetons-jeu-'+graine)||'ami'};
   const groupe=(cle,options)=>{
     const g=el('div',null,'choix');
     for(const [v,t] of options){
@@ -964,11 +988,16 @@ function configurer(nouvelle){
     const n=nouvelle?(Math.random()*1e9|0)+1:graine;
     localStorage.setItem('septjetons-mode-'+n,c.mode);
     localStorage.setItem('septjetons-duree-'+n,c.duree);
-    if(nouvelle){location.hash=n;return}
-    $('duree').value=c.duree;reste=null;pret=true;fermer();dessiner();sauver();verifierAmis();
+    localStorage.setItem('septjetons-jeu-'+n,c.jeu);
+    const jouerPartie=()=>{
+      if(nouvelle){location.hash=n;return}
+      $('duree').value=c.duree;reste=null;pret=true;fermer();dessiner();sauver();verifierAmis();
+    };
+    if(c.jeu=='solo') jouerPartie(); else inviter(n,jouerPartie);
   });
   lancer.className='lancer';
   const d=boite(nouvelle?'Nouvelle partie':'Configurer la partie',
+    el('b','Joueurs'),groupe('jeu',[['solo','Solo'],['ami','Avec un ami']]),
     el('b','Mode'),groupe('mode',[['officiel','Officiel'],['entrainement','Entraînement']]),
     el('p','Entraînement : vérification des mots en direct.'),
     el('b','Temps par tour'),groupe('duree',[['0','Sans'],['120','2 min'],['180','3 min']]),lancer);
@@ -996,7 +1025,15 @@ function horaire(n){
     d?'durée '+(t<60?t+' s':Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s'):'durée inconnue',
     c===null?'':+c?c/60+' min par tour':'sans chrono'].filter(x=>x).join(' · ');
 }
+$('accueil').hidden=!accueil;
+$('a-reprendre').hidden=!localStorage.getItem('septjetons-'+derniere());
+$('a-reprendre').onclick=()=>{location.hash=derniere()};
+$('a-nouvelle').onclick=()=>configurer(true);
+$('a-histo').onclick=()=>$('voir-histo').click();
+$('a-stats').onclick=()=>$('voir-stats').click();
+$('maison').onclick=()=>{location.hash=''};
 function demarrer(){
+  if(accueil){pret=false;return}
   if(!modeDe(graine)&&!fini){pret=false;return configurer(false)}
   const t=localStorage.getItem('septjetons-duree-'+graine);
   if(coup==1&&t!==null) $('duree').value=t;
