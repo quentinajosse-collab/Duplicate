@@ -132,7 +132,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 <select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><select id="duree" hidden><option value="0"></option><option value="120"></option><option value="180" selected></option></select>
 <nav class="barre">
 <button id="nouvelle" class="jouer">▶ Nouvelle partie</button><b id="chrono"></b>
-<button id="voir-histo"><span>🕘</span>Historique</button><button id="voir-stats"><span>📊</span>Stats</button><button id="partager"><span>📤</span>Partager</button><button id="installer" hidden><span>📲</span>Installer</button>
+<button id="recommencer"><span>🔄</span>Recommencer</button><button id="voir-histo"><span>🕘</span>Historique</button><button id="voir-stats"><span>📊</span>Stats</button><button id="partager"><span>📤</span>Partager</button><button id="installer" hidden><span>📲</span>Installer</button>
 </nav>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
 <div id="marque"></div>
@@ -921,7 +921,7 @@ function supprimer(n){
   if(!confirm('Supprimer cette partie de l’historique ?')) return;
   const tout=local();for(const k in tout) delete tout[k][n];
   localStorage.setItem('septjetons-stats',JSON.stringify(tout));
-  localStorage.removeItem('septjetons-'+n);localStorage.removeItem('septjetons-mode-'+n);
+  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','debut-','temps-']) localStorage.removeItem('septjetons-'+x+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
   if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
@@ -941,7 +941,7 @@ historique=function(){
   for(const p of parties){
     const bloc=el('div',null,'tour'), tete=el('header'), corps=el('div',null,'part');
     tete.append(el('span',p.jour?new Date(p.jour+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'Date inconnue'),el('strong',p.total+' pts'));
-    corps.append(el('div',[pct(p.total,p.bilanJ.top)+' du top',(p.coup-1)+' coups',modeDe(p.n)=='entrainement'?'entraînement':'officiel',p.fini?'terminée':'en cours'].join(' · ')),
+    corps.append(el('div','🕒 '+horaire(p.n)),el('div',[pct(p.total,p.bilanJ.top)+' du top',(p.coup-1)+' coups',modeDe(p.n)=='entrainement'?'entraînement':'officiel',p.fini?'terminée':'en cours'].join(' · ')),
       bouton(p.fini?'Revoir':'Reprendre',()=>{if(p.n===graine)$('fen-histo').close();else location.hash=p.n}),bouton('Partager',()=>partagerPartie(p.n)),bouton('Supprimer',()=>supprimer(p.n)));
     bloc.append(tete,corps);h.append(bloc);
   }
@@ -976,6 +976,26 @@ function configurer(nouvelle){
   else d.oncancel=e=>e.preventDefault();
 }
 $('nouvelle').onclick=()=>{$('fin').close();configurer(true)};
+$('recommencer').onclick=()=>{
+  if(!confirm('Recommencer cette partie depuis le début ? Ta progression sera effacée.')) return;
+  localStorage.removeItem('septjetons-'+graine);for(const x of ['mode-','debut-','temps-']) localStorage.removeItem('septjetons-'+x+graine);
+  location.hash=graine;location.reload();
+};
+// heure de début et temps réellement joué
+setInterval(()=>{
+  if(!pret||fini||document.hidden) return;
+  const d='septjetons-debut-'+graine, t='septjetons-temps-'+graine;
+  try{
+    if(!localStorage.getItem(d)){if(coup>1) return;localStorage.setItem(d,Date.now())}
+    localStorage.setItem(t,+localStorage.getItem(t)+1);
+  }catch(e){}
+},1000);
+function horaire(n){
+  const d=+localStorage.getItem('septjetons-debut-'+n), t=+localStorage.getItem('septjetons-temps-'+n), c=localStorage.getItem('septjetons-duree-'+n);
+  return [d?'Commencée à '+new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Heure inconnue',
+    d?'durée '+(t<60?t+' s':Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s'):'durée inconnue',
+    c===null?'':+c?c/60+' min par tour':'sans chrono'].filter(x=>x).join(' · ');
+}
 function demarrer(){
   if(!modeDe(graine)&&!fini){pret=false;return configurer(false)}
   const t=localStorage.getItem('septjetons-duree-'+graine);
