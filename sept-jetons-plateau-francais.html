@@ -140,6 +140,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #sablier i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--jeton);transition:width 1s linear}
 #sablier.urgent b{color:var(--corail);animation:bat .5s infinite alternate}#sablier.urgent i{background:var(--corail)}
 @keyframes bat{to{transform:scale(1.18)}}
+#chevalet .trou{width:min(13vw,56px);height:58px;border:2px dashed var(--jeton);border-radius:7px;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -657,7 +658,22 @@ document.addEventListener('pointermove',e=>{
   }
   g.ombre.style.left=e.clientX-23+'px';
   g.ombre.style.top=e.clientY-65+'px';
+  apercuChevalet(g,e);
 });
+// pendant le glissement, les lettres s'écartent pour montrer la future place
+function apercuChevalet(g,e){
+  const rack=$('chevalet'), zone=rack.getBoundingClientRect();
+  const dessus=pret&&!fini&&e.clientY>zone.top+22&&e.clientY<zone.bottom+30;
+  const lettres=[...rack.children].filter(b=>b.dataset.i!==undefined);
+  let trou=rack.querySelector('.trou');
+  if(!dessus){trou?.remove();lettres.forEach(b=>b.style.order='');return}
+  if(g.p&&!trou){trou=document.createElement('div');trou.className='trou';rack.append(trou)}
+  const autres=lettres.filter(b=>+b.dataset.i!==g.i);
+  const place=autres.filter(b=>{const x=b.getBoundingClientRect();return x.left+x.width/2<e.clientX}).length;
+  autres.forEach((b,k)=>b.style.order=k<place?k:k+1);
+  const moi=trou||lettres.find(b=>+b.dataset.i===g.i);
+  if(moi) moi.style.order=place;
+}
 function lacher(e){
   const g=glisse;
   if(!g||e.pointerId!==g.id) return;
@@ -669,7 +685,7 @@ function lacher(e){
   const zone=$('chevalet').getBoundingClientRect();
   // le doigt est sur le chevalet : on range la lettre à cet endroit
   if(pret&&!fini&&e.type=='pointerup'&&e.clientY>zone.top+22&&e.clientY<zone.bottom+30){
-    const autres=[...$('chevalet').children].filter(b=>+b.dataset.i!==g.i);
+    const autres=[...$('chevalet').children].filter(b=>b.dataset.i!==undefined&&+b.dataset.i!==g.i);
     const place=autres.filter(b=>{const x=b.getBoundingClientRect();return x.left+x.width/2<e.clientX}).length;
     const nouveau=rangement().filter(i=>i!==g.i);
     nouveau.splice(place,0,g.i);ordre=nouveau;
