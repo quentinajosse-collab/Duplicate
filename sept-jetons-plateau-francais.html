@@ -141,6 +141,8 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #sablier.urgent b{color:var(--corail);animation:bat .5s infinite alternate}#sablier.urgent i{background:var(--corail)}
 @keyframes bat{to{transform:scale(1.18)}}
 #chevalet .trou{width:min(13vw,56px);height:58px;border:2px dashed var(--jeton);border-radius:7px;box-sizing:border-box}
+#en-cours{overflow-x:auto}.duo{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px}
+.duo th,.duo td{padding:5px 4px;border-bottom:1px solid #14262c22;text-align:center}.duo th{background:#173f4a;color:#fff}
 </style>
 </head>
 <body>
@@ -175,7 +177,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
   <p id="verdict"></p><div id="mini" hidden></div><div id="mots"></div>
 </section>
 <dialog id="fin"></dialog>
-<dialog id="fenetre-stats" class="carte"><h2>Mes statistiques</h2><div id="bilan-general"></div><button id="fermer-stats">Fermer</button></dialog>
+<dialog id="fenetre-stats" class="carte"><div id="en-cours"></div><h2>Mes statistiques</h2><div id="bilan-general"></div><button id="fermer-stats">Fermer</button></dialog>
 <div style="margin:12px 0">
   <div id="zone">
     <h2 style="font-size:18px;margin-top:10px">Classement de cette partie</h2>
@@ -1136,6 +1138,30 @@ function jouerNote(){
   setTimeout(jouerNote,pause);
 }
 jouerNote();
+function statsPartie(){
+  const z=$('en-cours');z.innerHTML='';
+  if(accueil||!tours.length) return;
+  const noms=['Moi',...amis.map(a=>a.nom),'Top'];
+  // points tour par tour : moi, chaque ami (limité aux tours que j'ai joués), puis le top
+  const lignes=tours.map((t,k)=>[{m:t.moi?.mot,p:t.moi?.pts||0},...amis.map(a=>a.tours?.[k]),{m:t.top?.mot,p:t.top?.pts||0}]);
+  const totaux=noms.map((_,j)=>lignes.reduce((s,l)=>s+(l[j]?.p||0),0)), maxi=totaux[totaux.length-1];
+  const tableau=(tete,rangs)=>{
+    const t=el('table',null,'duo');
+    for(const [k,r] of [tete,...rangs].entries()){
+      const tr=el('tr');for(const v of r) tr.append(el(k?'td':'th',String(v)));t.append(tr);
+    }
+    return t;
+  };
+  const bilan=noms.slice(0,-1).map((nom,j)=>{
+    const joues=lignes.filter(l=>l[j]), best=joues.reduce((a,l)=>l[j].p>(a?.p||0)?l[j]:a,null);
+    const top=joues.reduce((s,l)=>s+l[l.length-1].p,0), pts=joues.reduce((s,l)=>s+l[j].p,0);
+    return [nom,pts,pct(pts,top),joues.filter(l=>l[j].p>0&&l[j].p>=l[l.length-1].p).length,joues.length?Math.round(pts/joues.length):0,best?best.m+' ('+best.p+')':'–'];
+  });
+  z.append(el('h2','Partie en cours'),el('p','Top : '+maxi+' pts en '+tours.length+' tour'+(tours.length>1?'s':'')),
+    tableau(['Joueur','Pts','% top','Tops','Moy.','Meilleur mot'],bilan),
+    el('h3','Tour par tour'),tableau(['Tour',...noms],lignes.map((l,k)=>[tours[k].n,...l.map(c=>c?(c.m||'passé')+' '+c.p:'–')])));
+}
+$('voir-stats').addEventListener('click',async()=>{statsPartie();await classement();statsPartie()});
 function demarrer(){
   if(accueil){pret=false;return}
   if(!modeDe(graine)&&!fini){
