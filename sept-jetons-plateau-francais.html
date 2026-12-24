@@ -165,6 +165,7 @@ function dessiner(){
     else if(r==7&&c==7){b.textContent='★';b.classList?.add('etoile')}
     else b.innerHTML=NOM[x]||'';
     b.onclick=()=>toucher(r,c);
+    b.dataset.r=r;b.dataset.c=c;if(p) b.style.touchAction='none';
     $('plateau').append(b);
   }
   $('chevalet').innerHTML='';
@@ -174,6 +175,7 @@ function dessiner(){
     b.innerHTML=l+'<small>'+L[l][1]+'</small>';
     if(pose.some(p=>p.i===i)) b.style.visibility='hidden';
     b.onclick=()=>{sel=i;dessiner()};
+    b.dataset.i=i;b.style.touchAction='none';
     $('chevalet').append(b);
   });
   const avecOrdi=+$('niveau').value>0, ref=avecOrdi?totalOrdi:bilanJ.top;
@@ -398,6 +400,50 @@ $('stats').onclick=afficher;
 chargerJoueurs();
 const repris=reprendrePartie();
 if(!repris) piocher();
+// Glisser-déposer des lettres
+let glisse=null, ignorer=false;
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('button');
+  if(!b||!pret||fini) return;
+  const i=b.dataset.i, p=pose.find(p=>p.r==b.dataset.r&&p.c==b.dataset.c);
+  if(i===undefined&&!p) return;
+  glisse={b,p,i:p?p.i:+i,x:e.clientX,y:e.clientY,id:e.pointerId,ombre:null};
+});
+document.addEventListener('pointermove',e=>{
+  const g=glisse;
+  if(!g||e.pointerId!==g.id) return;
+  if(!g.ombre){
+    if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<8) return;
+    g.ombre=document.createElement('div');
+    g.ombre.textContent=g.p?g.p.l:tirage[g.i];
+    g.ombre.style.cssText='position:fixed;z-index:99;width:46px;height:50px;display:grid;place-items:center;border-radius:7px;background:#ffd45c;color:#14262c;font:800 26px system-ui;pointer-events:none;box-shadow:0 6px 14px #0008';
+    document.body.append(g.ombre);
+    g.b.style.opacity=.3;
+  }
+  g.ombre.style.left=e.clientX-23+'px';
+  g.ombre.style.top=e.clientY-65+'px';
+});
+function lacher(e){
+  const g=glisse;
+  if(!g||e.pointerId!==g.id) return;
+  glisse=null;
+  if(!g.ombre) return;
+  g.ombre.remove();
+  ignorer=true;setTimeout(()=>ignorer=false,50);
+  const cible=e.type=='pointerup'&&document.elementFromPoint(e.clientX,e.clientY-40)?.closest('[data-r]');
+  if(pret&&!fini&&e.type=='pointerup'){
+    const r=cible?+cible.dataset.r:-1, c=cible?+cible.dataset.c:-1;
+    const libre=cible&&!lire(r,c);
+    if(g.p){
+      if(libre){g.p.r=r;g.p.c=c}
+      else if(!cible) pose.splice(pose.indexOf(g.p),1);
+    }else if(libre){sel=g.i;toucher(r,c)}
+  }
+  dessiner();
+}
+document.addEventListener('pointerup',lacher);
+document.addEventListener('pointercancel',lacher);
+document.addEventListener('click',e=>{if(ignorer){e.stopPropagation();e.preventDefault()}},true);
 dessiner();
 setInterval(()=>{
   const duree=+$('duree').value;
