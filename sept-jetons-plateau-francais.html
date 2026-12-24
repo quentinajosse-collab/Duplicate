@@ -124,25 +124,10 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 .choix{display:flex;gap:6px;margin:6px 0 14px}.boite .choix button{flex:1;margin:0;font-weight:700}
 .boite .choix button.actif{background:var(--fond);color:#fff}
 .boite button.lancer{width:100%;margin:4px 0;background:var(--jeton);font-weight:800;font-size:17px}
-#accueil{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--fond);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px}
-#accueil[hidden]{display:none}#accueil h1{color:#fff;font-size:38px;margin:0 0 18px}
-#accueil button{width:min(100%,320px);padding:15px;border:1px solid #ffffff33;border-radius:14px;background:#ffffff14;color:#fff;font-size:17px;font-weight:700}
-#accueil .jouer{background:var(--jeton);color:var(--encre);border:0}
-.boite .croix{position:sticky;top:0;z-index:2;float:right}form.croix button{margin:0}
-#duel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#duel[hidden]{display:none}
-#duel div{flex:1;background:#ffffff14;border-radius:10px;padding:6px 10px;font-size:13px}#duel b{display:block;font-size:20px;color:var(--jeton)}
-.c.porte{overflow:visible;z-index:3}
-.c .pts{position:absolute;top:-11px;right:-11px;min-width:24px;height:24px;padding:0 4px;border-radius:12px;background:#1d8a4e;color:#fff;border:2px solid #fff;font:800 13px/20px system-ui;text-align:center;box-shadow:0 2px 5px #0008;pointer-events:none}
-.c .pts.rouge{background:var(--corail)}
-#sablier{position:sticky;top:4px;z-index:5;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;background:#0c252d;border-radius:12px;padding:6px 12px;margin-bottom:6px}
-#sablier[hidden]{display:none}#sablier b{font:800 34px system-ui;text-align:center;font-variant-numeric:tabular-nums;color:#fff}
-#sablier button{border:0;background:none;font-size:24px}
-#sablier i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--jeton);transition:width 1s linear}
-#sablier.urgent b{color:var(--corail);animation:bat .5s infinite alternate}#sablier.urgent i{background:var(--corail)}
-@keyframes bat{to{transform:scale(1.18)}}
-#chevalet .trou{width:min(13vw,56px);height:58px;border:2px dashed var(--jeton);border-radius:7px;box-sizing:border-box}
-#en-cours{overflow-x:auto}.duo{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px}
-.duo th,.duo td{padding:5px 4px;border-bottom:1px solid #14262c22;text-align:center}.duo th{background:#173f4a;color:#fff}
+#accueil{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--fond);padding:20px max(12px,calc(50% - 260px))}
+#accueil[hidden]{display:none}#accueil h1{color:#fff;font-size:34px;text-align:center;margin:0 0 14px}
+#a-nouvelle{width:100%;padding:16px;border:0;border-radius:14px;background:var(--jeton);color:var(--encre);font-size:19px;font-weight:800;margin-bottom:14px}
+#accueil .carte{color:var(--encre);margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -150,7 +135,8 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 <div id="info" style="margin-bottom:6px"></div>
 <div id="duel" hidden></div>
 <select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><select id="duree" hidden><option value="0"></option><option value="120"></option><option value="180" selected></option></select>
-<div id="accueil" hidden><h1>Sept Jetons</h1><button id="a-nouvelle" class="jouer">▶ Nouvelle partie</button><button id="a-reprendre">⏯ Reprendre la dernière partie</button><button id="a-histo">🕘 Historique</button><button id="a-stats">📊 Statistiques</button></div>
+<div id="accueil" hidden><h1>Sept Jetons</h1><button id="a-nouvelle" class="jouer">▶ Lancer une partie</button>
+<section class="carte" id="a-stats"><h2>Mes statistiques</h2></section><section class="carte" id="a-histo"><h2>Mes parties</h2></section></div>
 <nav class="barre">
 <button id="maison"><span>🏠</span>Accueil</button><button id="nouvelle" class="jouer">▶ Nouvelle partie</button><b id="chrono"></b>
 <button id="recommencer"><span>🔄</span>Recommencer</button><button id="voir-histo"><span>🕘</span>Historique</button><button id="voir-stats"><span>📊</span>Stats</button><button id="partager"><span>📤</span>Partager</button><button id="installer" hidden><span>📲</span>Installer</button>
@@ -309,9 +295,9 @@ function bilanFin(){
     }
     d.append(el('p','Votre part du top, tour par tour (jaune : top trouvé)'),barres,bulle);
   }
-  const revoir=el('button','Revoir la partie'), autre=el('button','Nouvelle partie');
-  revoir.onclick=()=>d.close();autre.onclick=()=>$('nouvelle').click();
-  d.append(revoir,autre);
+  const revoir=el('button','Revoir la partie'), ok=el('button','OK');
+  revoir.onclick=()=>d.close();ok.onclick=()=>{location.hash=''};
+  d.append(ok,revoir);
   if(!d.open) d.showModal();
 }
 
@@ -1091,11 +1077,8 @@ function horaire(n){
     c===null?'':+c?c/60+' min par tour':'sans chrono'].filter(x=>x).join(' · ');
 }
 $('accueil').hidden=!accueil;
-$('a-reprendre').hidden=!localStorage.getItem('septjetons-'+derniere());
-$('a-reprendre').onclick=()=>{location.hash=derniere()};
 $('a-nouvelle').onclick=()=>configurer(true);
-$('a-histo').onclick=()=>$('voir-histo').click();
-$('a-stats').onclick=()=>$('voir-stats').click();
+if(accueil){$('a-stats').append($('bilan-general'));$('a-histo').append($('historique'));historique()}
 $('maison').onclick=()=>{location.hash=''};
 function duel(){
   const z=$('duel');z.innerHTML='';
