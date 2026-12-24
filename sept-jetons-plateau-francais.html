@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sept Jetons, lettres en duplicate</title>
+<link rel="manifest" href="jetons.webmanifest">
+<link rel="apple-touch-icon" href="icone-apple.png">
+<link rel="icon" href="icone-192.png">
+<meta name="theme-color" content="#173f4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sept Jetons">
 <style>
 :root{--fond:#173f4a;--case:#e4ecea;--jeton:#ffd45c;--encre:#14262c;--corail:#e2604f;--ciel:#5aa9d6}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -78,7 +84,7 @@ tr.top-trouve td{background:#ffedb3}
 <header><h1>Sept Jetons</h1><div id="info"></div></header>
 <p style="margin-bottom:8px"><label>Ordinateur : <select id="niveau"><option value="0">Aucun (entre amis)</option><option value="0.5">Facile</option><option value="0.75" selected>Moyen</option><option value="1">Expert</option></select></label>
 <label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
-<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button></p>
+<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="installer" hidden>Installer l’application</button></p>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
 <div id="plateau"></div>
 <div id="chevalet"></div>
@@ -138,9 +144,11 @@ for(const l in L) for(let i=0;i<L[l][0];i++) sac.push(l);
 const $=id=>document.getElementById(id);
 const DICO=new Set(), ARBRE={};
 let totalOrdi=0, pret=false, reste=null;
-const graine=(parseInt(location.hash.slice(1),10)>>>0)||(Math.random()*1e9|0)+1;
+const derniere=()=>{try{return +localStorage.getItem('septjetons-derniere')}catch(e){return 0}};
+const graine=(parseInt(location.hash.slice(1),10)>>>0)||derniere()||(Math.random()*1e9|0)+1;
 try{history.replaceState(null,'','#'+graine)}catch(e){}
 const CLE='septjetons-'+graine;
+try{localStorage.setItem('septjetons-derniere',graine)}catch(e){}
 let etat=graine;
 function hasard(){
   etat=etat+0x6D2B79F5|0;
@@ -594,12 +602,16 @@ function lister(){
 $('liste').onclick=lister;
 $('verif').oninput=lister;
 $('tour').onchange=()=>{$('mini').hidden=true;lister()};
-$('nouvelle').onclick=()=>{location.hash='';location.reload()};
+$('nouvelle').onclick=()=>{try{localStorage.removeItem('septjetons-derniere')}catch(e){}location.hash='';location.reload()};
 $('partager').onclick=()=>{
   const url=location.href;
   if(navigator.share) navigator.share({title:'Sept Jetons',url}).catch(()=>{});
   else navigator.clipboard.writeText(url).then(()=>$('msg').textContent='Lien copié.').catch(()=>$('msg').textContent=url);
 };
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw-jetons.js').catch(()=>{});
+let invite=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();invite=e;$('installer').hidden=false});
+$('installer').onclick=async()=>{if(invite){invite.prompt();await invite.userChoice;invite=null;$('installer').hidden=true}};
 window.onhashchange=()=>location.reload();
 $('msg').textContent='Chargement du dictionnaire…';
 fetch('dictionnaire.txt?v=3').then(r=>{if(!r.ok) throw 0;return r.text()}).then(t=>{
