@@ -91,6 +91,12 @@ tr.top-trouve td{background:#ffedb3}
 .partie{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #14262c1f}
 .partie div{flex:1}
 .partie small{position:static;display:block;font-size:12px;color:#4d646c}
+.resume{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center}
+.resume div{background:#fff;border-radius:10px;padding:8px 4px}
+.resume b{display:block;font-size:22px}
+.resume span{font-size:11px;color:#4d646c}
+.tour .part{padding:5px 10px;text-align:right;font-size:12px;font-weight:700;color:#4d646c;border-top:1px solid #14262c14}
+.tour .ami{background:#eaf5fb}
 </style>
 </head>
 <body>
@@ -109,6 +115,7 @@ tr.top-trouve td{background:#ffedb3}
 <p id="msg">Touchez une lettre, puis une case. Le premier mot passe par l’étoile.</p>
 <section class="carte"><h2>Feuille de match</h2><div id="feuille"></div></section>
 <section class="carte"><h2>Historique des parties</h2><div id="historique"></div></section>
+<section class="carte"><h2>Mes statistiques (toutes les parties)</h2><div id="bilan-general"></div></section>
 <section class="carte" id="revue"><h2>Mots valables d’un tour joué</h2>
   <div class="ligne"><select id="tour" aria-label="Tour"></select><button id="liste">Voir les mots</button></div>
   <div class="ligne"><input id="verif" placeholder="Vérifier un mot" aria-label="Vérifier un mot" autocapitalize="characters" autocomplete="off"></div>
@@ -199,6 +206,13 @@ const tuiles=t=>{const s=el('span',null,'tuiles');for(const l of t)s.append(el('
 function feuille(){
   const f=$('feuille');f.innerHTML='';
   if(!tours.length&&!histo.length) f.textContent='Vos coups s’inscriront ici.';
+  if(tours.length){
+    const resume=el('div',null,'resume');
+    [[total,'Mon score'],[bilanJ.top,'Meilleurs coups'],[pct(total,bilanJ.top),'Ma réussite']].forEach(([v,nom])=>{
+      const d=el('div');d.append(el('b',v),el('span',nom));resume.append(d);
+    });
+    f.append(resume);
+  }
   for(const t of [...tours].reverse()){
     const trouve=t.top&&t.moi&&t.moi.pts>=t.top.pts;
     const bloc=el('div',null,'tour'+(trouve?' trouve':'')), tete=el('header');
@@ -213,8 +227,11 @@ function feuille(){
     rang('Vous',t.moi,'Passé','moi');
     if(t.ordi) rang('Ordi',t.ordi,'-');
     rang('Top',t.top,'Aucun mot');
+    bloc.dataset.n=t.n;
+    if(t.top) bloc.append(el('div','Vous avez fait '+pct(t.moi?t.moi.pts:0,t.top.pts)+' du meilleur coup','part'));
     f.append(bloc);
   }
+  afficherAmis();
   histo.forEach(x=>f.append(el('p',x)));
   if(fini){const b=el('button','Voir le bilan de la partie');b.onclick=bilanFin;f.append(b)}
   const s=$('tour');s.innerHTML='';
@@ -452,6 +469,21 @@ $('ok').onclick=()=>{
   if(solo()&&e.faux){$('msg').textContent=e.texte+'. Essayez un autre mot.';return}
   jouer(e);
 };
+let amis=[];
+function afficherAmis(){
+  document.querySelectorAll('#feuille .ami').forEach(e=>e.remove());
+  if(solo()) return;
+  for(const bloc of document.querySelectorAll('#feuille .tour')){
+    for(const a of amis){
+      const t=a.tours&&a.tours[bloc.dataset.n-1];
+      if(!t) continue;
+      const d=el('div',null,'rang ami'), mot=el('span',t.m||'Passé','mot');
+      mot.append(el('small','Total '+t.c));
+      d.append(el('span',a.nom,'qui'),mot,el('span',t.p+' pts','pts'));
+      bloc.insertBefore(d,bloc.querySelector('.part'));
+    }
+  }
+}
 async function classement(){
   if(!BASE) return;
   const url=BASE+'/scores/'+graine;
@@ -460,12 +492,20 @@ async function classement(){
     if(nom&&coup>1&&!solo()){
       let id=localStorage.getItem('septjetons-id');
       if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
-      const env=await fetch(url+'/'+id+'.json',{method:'PUT',body:JSON.stringify({nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top})});
+      const fiche={nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top};
+      const envoyer=x=>fetch(url+'/'+id+'.json',{method:'PUT',body:JSON.stringify(x)});
+      let env=await envoyer({...fiche,tours:tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul}))});
+      // si les règles de la base refusent le détail, on garde au moins le score
+      if(!env.ok) env=await envoyer(fiche);
       if(!env.ok) throw 0;
     }
     const rep=await fetch(url+'.json');
     if(!rep.ok) throw 0;
-    const liste=Object.values(await rep.json()||{}).sort((a,b)=>b.total-a.total);
+    const tous=await rep.json()||{};
+    const moi=localStorage.getItem('septjetons-id');
+    amis=Object.entries(tous).filter(([k])=>k!==moi).map(([,v])=>v);
+    afficherAmis();
+    const liste=Object.values(tous).sort((a,b)=>b.total-a.total);
     $('rang').innerHTML='';
     for(const j of liste){
       const li=document.createElement('li');
@@ -601,6 +641,7 @@ setInterval(()=>{
     jouer(e.err?null:e);
   }
 },1000);
+setInterval(()=>{if(BASE&&pret&&!document.hidden&&!solo()) classement()},20000);
 $('duree').onchange=()=>{reste=null;sauver()};
 // on ne passe pas du solo à un autre mode (ou l'inverse) en cours de partie
 let mode=$('niveau').value;
@@ -614,6 +655,30 @@ $('niveau').onchange=()=>{
   }
   mode=v;sauver();dessiner();
 };
+function statistiques(parties){
+  const h=$('bilan-general');
+  h.innerHTML='';
+  if(!parties.length){h.textContent='Jouez un coup pour voir vos statistiques.';return}
+  const coups=parties.flatMap(p=>p.tours||[]), finies=parties.filter(p=>p.fini);
+  const somme=(t,f)=>t.reduce((s,x)=>s+f(x),0), moyenne=(a,b)=>b?Math.round(a/b):'-';
+  const meilleur=c=>coups.map(t=>t[c]).filter(Boolean).reduce((a,b)=>!a||b.pts>a.pts?b:a,null);
+  const mot=m=>m&&m.pts?m.mot+' ('+m.pts+' pts)':'-';
+  const points=somme(coups,t=>t.moi?t.moi.pts:0), top=somme(coups,t=>t.top?t.top.pts:0);
+  const table=el('table');
+  [['Parties jouées',parties.length],['Parties terminées',finies.length],['Coups joués',coups.length],
+   ['Mon meilleur mot',mot(meilleur('moi'))],['Meilleur top rencontré',mot(meilleur('top'))],
+   ['Moyenne de points par coup',moyenne(points,coups.length)],
+   ['Moyenne du top par coup',moyenne(top,coups.length)],
+   ['Moyenne par partie terminée',moyenne(somme(finies,p=>p.total),finies.length)],
+   ['Meilleur score d’une partie',Math.max(...parties.map(p=>p.total))],
+   ['Réussite par rapport au top',pct(points,top)],
+   ['Tops trouvés',coups.filter(t=>t.top&&t.moi&&t.moi.pts>=t.top.pts).length],
+   ['Coups avec les 7 lettres',somme(parties,p=>p.bilanJ?p.bilanJ.scrabbles:0)],
+   ['Coups passés ou refusés',coups.filter(t=>!t.moi||!t.moi.pts).length]].forEach(([a,b])=>{
+    const tr=el('tr');tr.append(el('td',a),el('td',b,'num'));table.append(tr);
+  });
+  h.append(table);
+}
 // Historique des parties enregistrées sur cet appareil
 function historique(){
   const h=$('historique'), parties=[];
@@ -626,6 +691,7 @@ function historique(){
       if(d&&d.coup>1) parties.push({...d,n:+m[1]});
     }
   }catch(e){}
+  statistiques(parties);
   if(!parties.length){h.textContent='Vos parties s’afficheront ici.';return}
   parties.sort((a,b)=>(b.jour||'').localeCompare(a.jour||''));
   for(const p of parties){
