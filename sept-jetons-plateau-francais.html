@@ -237,7 +237,7 @@ function evaluer(){
   else if(!mots.some(m=>m.ancien)) return {err:'Le mot doit toucher les lettres déjà posées.'};
   const pts=mots.reduce((s,m)=>s+m.pts,0)+(pose.length==7?50:0);
   const faux=mots.find(m=>!DICO.has(m.texte));
-  if(faux) return {err:faux.texte+' n’est pas dans le dictionnaire.'};
+  if(faux) return {pts:0,faux:true,n:pose.length,texte:faux.texte+', non valide'};
   return {pts,n:pose.length,texte:mots.map(m=>m.texte).join(', ')};
 }
 
@@ -273,7 +273,7 @@ function chercher(){
   function suite(r,c,dr,dc,n){
     if(n.$&&pose.length&&!lire(r+dr,c+dc)){
       const e=evaluer();
-      if(!e.err) coups.push({...e,pose:pose.map(p=>({...p}))});
+      if(!e.err&&!e.faux) coups.push({...e,pose:pose.map(p=>({...p}))});
     }
     avancer(r+dr,c+dc,dr,dc,n);
   }
@@ -294,7 +294,7 @@ function jouer(joueur){
     if(top){
       bilanJ.top+=top.pts;
       if(moi>=top.pts) bilanJ.tops++;
-      if(joueur&&joueur.n==7) bilanJ.scrabbles++;
+      if(joueur&&!joueur.faux&&joueur.n==7) bilanJ.scrabbles++;
       if(moi>bilanJ.motPts){bilanJ.mot=joueur.texte.split(',')[0];bilanJ.motPts=moi}
     }
     if(top){
