@@ -78,11 +78,24 @@ tr.top-trouve td{background:#ffedb3}
 #fin button{margin:4px;font-weight:700}
 .carte tr.tirage td{border:0;padding:10px 4px 0;font-weight:700}
 .tirage .tuiles{margin-left:6px;vertical-align:middle}
+.tour{background:#fff;border-radius:10px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 4px #14262c26}
+.tour header{display:flex;align-items:center;gap:8px;margin:0;padding:8px 10px;background:#173f4a;color:#fff;font-weight:700}
+.tour header strong{margin-left:auto;white-space:nowrap}
+.tour .rang{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid #14262c14}
+.tour .qui{font-size:12px;font-weight:700;color:#4d646c}
+.tour .mot{font-weight:800;overflow-wrap:anywhere}
+.tour .mot small{position:static;display:block;font-size:11px;font-weight:400;color:#4d646c}
+.tour .pts{background:var(--case);border-radius:12px;padding:2px 9px;font-weight:700;font-size:13px}
+.tour.trouve header{background:#8a6400}
+.tour.trouve .moi{background:#ffedb3}
+.partie{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #14262c1f}
+.partie div{flex:1}
+.partie small{position:static;display:block;font-size:12px;color:#4d646c}
 </style>
 </head>
 <body>
 <header><h1>Sept Jetons</h1><div id="info"></div></header>
-<p style="margin-bottom:8px"><label>Ordinateur : <select id="niveau"><option value="0">Aucun (entre amis)</option><option value="0.5">Facile</option><option value="0.75" selected>Moyen</option><option value="1">Expert</option></select></label>
+<p style="margin-bottom:8px"><label>Ordinateur : <select id="niveau"><option value="-1">Aucun : solo, mes mots restent</option><option value="0">Aucun : entre amis (le top est posé)</option><option value="0.5">Facile</option><option value="0.75" selected>Moyen</option><option value="1">Expert</option></select></label>
 <label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
 <p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="installer" hidden>Installer l’application</button></p>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
@@ -95,6 +108,7 @@ tr.top-trouve td{background:#ffedb3}
 </div>
 <p id="msg">Touchez une lettre, puis une case. Le premier mot passe par l’étoile.</p>
 <section class="carte"><h2>Feuille de match</h2><div id="feuille"></div></section>
+<section class="carte"><h2>Historique des parties</h2><div id="historique"></div></section>
 <section class="carte" id="revue"><h2>Mots valables d’un tour joué</h2>
   <div class="ligne"><select id="tour" aria-label="Tour"></select><button id="liste">Voir les mots</button></div>
   <div class="ligne"><input id="verif" placeholder="Vérifier un mot" aria-label="Vérifier un mot" autocapitalize="characters" autocomplete="off"></div>
@@ -141,7 +155,8 @@ const NOM={
 let grille=Array.from({length:15},()=>Array(15).fill(null));
 let sac=[],tirage=[],pose=[],sel=null,coup=1,total=0,fini=false;
 // ordre d'affichage du chevalet (le tirage garde son ordre : la partie reste la même pour tous)
-let ordre=[];
+let ordre=[], jour='';
+const solo=()=>$('niveau').value=='-1';
 const rangement=()=>ordre.length==tirage.length?ordre:[...tirage.keys()];
 for(const l in L) for(let i=0;i<L[l][0];i++) sac.push(l);
 const $=id=>document.getElementById(id);
@@ -161,7 +176,7 @@ function hasard(){
 }
 function sauver(){
   try{
-    localStorage.setItem(CLE,JSON.stringify({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste,ordre,msg:$('msg').textContent,
+    localStorage.setItem(CLE,JSON.stringify({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste,ordre,jour,msg:$('msg').textContent,
       histo,tours,bilanJ,niveau:$('niveau').value,duree:$('duree').value}));
   }catch(e){}
 }
@@ -171,7 +186,7 @@ function reprendrePartie(){
   if(!d) return false;
   ({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste}=d);
   $('niveau').value=d.niveau;$('duree').value=d.duree;
-  ordre=d.ordre||[];
+  ordre=d.ordre||[];jour=d.jour||'';
   histo=d.histo||[];tours=d.tours||[];
   bilanJ=d.bilanJ||bilanJ;
   return true;
@@ -180,25 +195,25 @@ let histo=[], tours=[], bilanJ={top:0,tops:0,scrabbles:0,mot:'',motPts:0};
 
 const el=(tag,texte,classe)=>{const e=document.createElement(tag);if(texte!=null)e.textContent=texte;if(classe)e.className=classe;return e};
 const tuiles=t=>{const s=el('span',null,'tuiles');for(const l of t)s.append(el('b',l=='?'?'★':l));return s};
-const caseMot=(m,defaut)=>{const td=el('td',m?m.mot:defaut);if(m)td.append(el('small',(m.pos?m.pos+', ':'')+m.pts+' pts'));return td};
-
 // Feuille de match et liste des tours à revoir
 function feuille(){
   const f=$('feuille');f.innerHTML='';
   if(!tours.length&&!histo.length) f.textContent='Vos coups s’inscriront ici.';
-  if(tours.length){
-    const avecOrdi=tours.some(t=>t.ordi), table=el('table'), tete=el('tr');
-    ['Top','Vous'].concat(avecOrdi?['Ordi']:[],['Total']).forEach(x=>tete.append(el('th',x,x=='Total'?'num':'')));
-    table.append(tete);
-    for(const t of [...tours].reverse()){
-      const tr=el('tr',null,t.top&&t.moi&&t.moi.pts>=t.top.pts?'top-trouve':''), titre=el('tr',null,'tirage'), td=el('td','Tour '+t.n+' ');
-      td.colSpan=avecOrdi?4:3;td.append(tuiles(t.tirage));titre.append(td);table.append(titre);
-      tr.append(caseMot(t.top,'aucun'),caseMot(t.moi,'passé'));
-      if(avecOrdi) tr.append(caseMot(t.ordi,'-'));
-      tr.append(el('td',t.cumul,'num'));
-      table.append(tr);
-    }
-    f.append(table);
+  for(const t of [...tours].reverse()){
+    const trouve=t.top&&t.moi&&t.moi.pts>=t.top.pts;
+    const bloc=el('div',null,'tour'+(trouve?' trouve':'')), tete=el('header');
+    tete.append(el('span','Tour '+t.n),tuiles(t.tirage),el('strong','Total '+t.cumul));
+    bloc.append(tete);
+    const rang=(qui,m,defaut,classe)=>{
+      const d=el('div',null,'rang'+(classe?' '+classe:'')), mot=el('span',m?m.mot:defaut,'mot');
+      if(m&&m.pos) mot.append(el('small','Case '+m.pos));
+      d.append(el('span',qui,'qui'),mot,el('span',(m?m.pts:0)+' pts','pts'));
+      bloc.append(d);
+    };
+    rang('Vous',t.moi,'Passé','moi');
+    if(t.ordi) rang('Ordi',t.ordi,'-');
+    rang('Top',t.top,'Aucun mot');
+    f.append(bloc);
   }
   histo.forEach(x=>f.append(el('p',x)));
   if(fini){const b=el('button','Voir le bilan de la partie');b.onclick=bilanFin;f.append(b)}
@@ -385,11 +400,12 @@ function chercher(){
 // joueur : coup validé, ou null s'il passe
 function jouer(joueur){
   if(joueur&&!joueur.pos) joueur.pos=repere(pose);
+  const posees=pose.map(p=>({...p}));
   pret=false;pose=[];sel=null;dessiner();
-  $('msg').textContent='L’ordinateur réfléchit…';
+  $('msg').textContent=+$('niveau').value>0?'L’ordinateur réfléchit…':'Calcul du top…';
   setTimeout(()=>{
     const coups=chercher(), top=coups[0];
-    const niveau=+$('niveau').value, vise=top?top.pts*niveau:0;
+    const niveau=Math.max(0,+$('niveau').value), vise=top?top.pts*niveau:0;
     const ordi=coups.find(k=>k.pts<=vise)||coups[coups.length-1];
     const moi=joueur?joueur.pts:0, lui=niveau&&ordi?ordi.pts:0;
     total+=moi;totalOrdi+=lui;
@@ -404,7 +420,14 @@ function jouer(joueur){
       if(joueur&&!joueur.faux&&joueur.n==7) bilanJ.scrabbles++;
       if(moi>bilanJ.motPts){bilanJ.mot=joueur.texte.split(',')[0];bilanJ.motPts=moi}
     }
-    if(top){
+    if(solo()&&(top||joueur)){
+      // solo : c'est votre mot qui reste ; passer remet les lettres dans le sac
+      if(joueur&&!joueur.faux){
+        posees.forEach(p=>grille[p.r][p.c]={l:p.l,v:p.v});
+        tirage=tirage.filter((_,i)=>!posees.some(p=>p.i===i));
+      }else{sac.push(...tirage);tirage=[]}
+      $('msg').textContent=(joueur&&!joueur.faux?'Vous : '+joueur.texte+' ('+moi+').':'Lettres échangées.')+(top?' Le top était : '+top.texte+' ('+top.pts+').':'');
+    }else if(top){
       top.pose.forEach(p=>grille[p.r][p.c]={l:p.l,v:p.v});
       const utilises=top.pose.map(p=>p.i);
       tirage=tirage.filter((_,i)=>!utilises.includes(i));
@@ -414,9 +437,9 @@ function jouer(joueur){
       sac.push(...tirage);tirage=[];
       $('msg').textContent='Aucun mot possible, nouveau tirage.';
     }
-    coup++;ordre=[];piocher();
+    coup++;ordre=[];jour=new Date().toISOString().slice(0,10);piocher();
     if(fini) $('msg').textContent='Partie terminée. Vous '+total+(totalOrdi?', ordinateur '+totalOrdi:', top '+bilanJ.top)+' ('+pct(total,totalOrdi||bilanJ.top)+').';
-    pret=true;reste=null;dessiner();feuille();sauver();classement();enregistrer();
+    pret=true;reste=null;dessiner();feuille();sauver();historique();classement();enregistrer();
     if(fini) bilanFin();
   },50);
 }
@@ -426,6 +449,7 @@ $('ok').onclick=()=>{
   if(!pret||fini) return;
   const e=evaluer();
   if(e.err){$('msg').textContent=e.err;return}
+  if(solo()&&e.faux){$('msg').textContent=e.texte+'. Essayez un autre mot.';return}
   jouer(e);
 };
 async function classement(){
@@ -433,7 +457,7 @@ async function classement(){
   const url=BASE+'/scores/'+graine;
   try{
     const nom=$('pseudo').value.trim();
-    if(nom&&coup>1){
+    if(nom&&coup>1&&!solo()){
       let id=localStorage.getItem('septjetons-id');
       if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
       const env=await fetch(url+'/'+id+'.json',{method:'PUT',body:JSON.stringify({nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top})});
@@ -506,7 +530,10 @@ async function afficher(){
 $('stats').onclick=afficher;
 chargerJoueurs();
 const repris=reprendrePartie();
-if(!repris) piocher();
+if(!repris){
+  try{const v=localStorage.getItem('septjetons-niveau');if(v!==null) $('niveau').value=v}catch(e){}
+  piocher();
+}
 // Glisser-déposer des lettres
 let glisse=null, ignorer=false;
 document.addEventListener('pointerdown',e=>{
@@ -561,6 +588,7 @@ document.addEventListener('pointerup',lacher);
 document.addEventListener('pointercancel',lacher);
 document.addEventListener('click',e=>{if(ignorer){e.stopPropagation();e.preventDefault()}},true);
 dessiner();
+historique();
 setInterval(()=>{
   const duree=+$('duree').value;
   if(!pret||fini||!duree){$('chrono').textContent='';return}
@@ -574,7 +602,42 @@ setInterval(()=>{
   }
 },1000);
 $('duree').onchange=()=>{reste=null;sauver()};
-$('niveau').onchange=()=>{sauver();dessiner()};
+// on ne passe pas du solo à un autre mode (ou l'inverse) en cours de partie
+let mode=$('niveau').value;
+$('niveau').onchange=()=>{
+  const v=$('niveau').value;
+  try{localStorage.setItem('septjetons-niveau',v)}catch(e){}
+  if(coup>1&&(v=='-1')!=(mode=='-1')){
+    $('niveau').value=mode;
+    $('msg').textContent='Ce mode s’appliquera à la prochaine partie : touchez « Nouvelle partie ».';
+    return;
+  }
+  mode=v;sauver();dessiner();
+};
+// Historique des parties enregistrées sur cet appareil
+function historique(){
+  const h=$('historique'), parties=[];
+  h.innerHTML='';
+  try{
+    for(const k of Object.keys(localStorage)){
+      const m=k.match(/^septjetons-(\d+)$/);
+      if(!m) continue;
+      const d=JSON.parse(localStorage.getItem(k));
+      if(d&&d.coup>1) parties.push({...d,n:+m[1]});
+    }
+  }catch(e){}
+  if(!parties.length){h.textContent='Vos parties s’afficheront ici.';return}
+  parties.sort((a,b)=>(b.jour||'').localeCompare(a.jour||''));
+  for(const p of parties){
+    const ligne=el('div',null,'partie'), texte=el('div'), type=p.niveau=='-1'?'Solo':p.niveau=='0'?'Entre amis':'Contre l’ordinateur';
+    texte.append(el('b',p.total+' pts'+(+p.niveau>0?' contre '+p.totalOrdi:'')),
+      el('small',[p.jour?p.jour.split('-').reverse().join('/'):'Date inconnue',type,(p.coup-1)+' coups',p.fini?'terminée':'en cours'].join(', ')));
+    ligne.append(texte);
+    if(p.n===graine) ligne.append(el('small','Partie affichée'));
+    else{const b=el('button',p.fini?'Revoir':'Reprendre');b.onclick=()=>{location.hash=p.n};ligne.append(b)}
+    h.append(ligne);
+  }
+}
 // Tous les mots valables d'un tour déjà joué (jamais du tour en cours)
 let solutions={};
 function calculer(n){
