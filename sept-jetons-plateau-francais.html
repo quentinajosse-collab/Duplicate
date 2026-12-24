@@ -97,14 +97,22 @@ tr.top-trouve td{background:#ffedb3}
 .resume span{font-size:11px;color:#4d646c}
 .tour .part{padding:5px 10px;text-align:right;font-size:12px;font-weight:700;color:#4d646c;border-top:1px solid #14262c14}
 .tour .ami{background:#eaf5fb}
+#marque{margin:8px 0}
+#marque .resume{margin:0;color:var(--encre)}
+#marque .resume span{color:#4d646c}
+#marque p{text-align:center;font-size:13px;font-weight:700;margin-top:4px}
+#fenetre-stats{margin:auto;width:min(94vw,440px);max-height:90vh;border:0}
+#fenetre-stats::backdrop{background:#06151acc}
+#fenetre-stats button{width:100%;margin-top:6px;font-weight:700}
 </style>
 </head>
 <body>
 <header><h1>Sept Jetons</h1><div id="info"></div></header>
 <p style="margin-bottom:8px"><label>Ordinateur : <select id="niveau"><option value="-1">Aucun : solo, mes mots restent</option><option value="0">Aucun : entre amis (le top est posé)</option><option value="0.5">Facile</option><option value="0.75" selected>Moyen</option><option value="1">Expert</option></select></label>
 <label>Chrono : <select id="duree"><option value="0">Sans</option><option value="120">2 min</option><option value="180" selected>3 min</option></select></label> <b id="chrono"></b></p>
-<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="installer" hidden>Installer l’application</button></p>
+<p style="margin-bottom:8px"><button id="partager">Partager cette partie</button> <button id="nouvelle">Nouvelle partie</button> <button id="voir-stats">Statistiques</button> <button id="installer" hidden>Installer l’application</button></p>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
+<div id="marque"></div>
 <div id="plateau"></div>
 <div id="chevalet"></div>
 <div class="actions">
@@ -115,13 +123,13 @@ tr.top-trouve td{background:#ffedb3}
 <p id="msg">Touchez une lettre, puis une case. Le premier mot passe par l’étoile.</p>
 <section class="carte"><h2>Feuille de match</h2><div id="feuille"></div></section>
 <section class="carte"><h2>Historique des parties</h2><div id="historique"></div></section>
-<section class="carte"><h2>Mes statistiques (toutes les parties)</h2><div id="bilan-general"></div></section>
 <section class="carte" id="revue"><h2>Mots valables d’un tour joué</h2>
   <div class="ligne"><select id="tour" aria-label="Tour"></select><button id="liste">Voir les mots</button></div>
   <div class="ligne"><input id="verif" placeholder="Vérifier un mot" aria-label="Vérifier un mot" autocapitalize="characters" autocomplete="off"></div>
   <p id="verdict"></p><div id="mini" hidden></div><div id="mots"></div>
 </section>
 <dialog id="fin"></dialog>
+<dialog id="fenetre-stats" class="carte"><h2>Mes statistiques</h2><div id="bilan-general"></div><button id="fermer-stats">Fermer</button></dialog>
 <div style="margin:12px 0">
   <input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:8px">
   <div id="zone">
@@ -206,13 +214,6 @@ const tuiles=t=>{const s=el('span',null,'tuiles');for(const l of t)s.append(el('
 function feuille(){
   const f=$('feuille');f.innerHTML='';
   if(!tours.length&&!histo.length) f.textContent='Vos coups s’inscriront ici.';
-  if(tours.length){
-    const resume=el('div',null,'resume');
-    [[total,'Mon score'],[bilanJ.top,'Meilleurs coups'],[pct(total,bilanJ.top),'Ma réussite']].forEach(([v,nom])=>{
-      const d=el('div');d.append(el('b',v),el('span',nom));resume.append(d);
-    });
-    f.append(resume);
-  }
   for(const t of [...tours].reverse()){
     const trouve=t.top&&t.moi&&t.moi.pts>=t.top.pts;
     const bloc=el('div',null,'tour'+(trouve?' trouve':'')), tete=el('header');
@@ -289,7 +290,21 @@ function piocher(){
 }
 
 const pct=(a,b)=>b?Math.round(100*a/b)+' %':'-';
+function marque(){
+  const m=$('marque');m.innerHTML='';
+  const resume=el('div',null,'resume');
+  [[total,'Ma partie'],[bilanJ.top,'Meilleurs coups'],[pct(total,bilanJ.top),'Ma réussite']].forEach(([v,nom])=>{
+    const d=el('div');d.append(el('b',v),el('span',nom));resume.append(d);
+  });
+  m.append(resume);
+  const t=tours[tours.length-1];
+  if(t&&t.top){
+    const moi=t.moi?t.moi.pts:0;
+    m.append(el('p','Dernier coup : vous '+moi+' pts, meilleur coup '+t.top.pts+' pts ('+pct(moi,t.top.pts)+')'));
+  }
+}
 function dessiner(){
+  marque();
   $('plateau').innerHTML='';
   for(let r=0;r<15;r++) for(let c=0;c<15;c++){
     const b=document.createElement('button'), p=pose.find(p=>p.r==r&&p.c==c), j=p||grille[r][c], x=bonus(r,c);
@@ -745,6 +760,8 @@ $('liste').onclick=lister;
 $('verif').oninput=lister;
 $('tour').onchange=()=>{$('mini').hidden=true;lister()};
 $('nouvelle').onclick=()=>{try{localStorage.removeItem('septjetons-derniere')}catch(e){}location.hash='';location.reload()};
+$('voir-stats').onclick=()=>{historique();$('fenetre-stats').showModal()};
+$('fermer-stats').onclick=()=>$('fenetre-stats').close();
 $('partager').onclick=()=>{
   const url=location.href;
   if(navigator.share) navigator.share({title:'Sept Jetons',url}).catch(()=>{});
