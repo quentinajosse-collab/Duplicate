@@ -128,11 +128,24 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #accueil[hidden]{display:none}#accueil h1{color:#fff;font-size:38px;margin:0 0 18px}
 #accueil button{width:min(100%,320px);padding:15px;border:1px solid #ffffff33;border-radius:14px;background:#ffffff14;color:#fff;font-size:17px;font-weight:700}
 #accueil .jouer{background:var(--jeton);color:var(--encre);border:0}
+.boite .croix{position:sticky;top:0;z-index:2;float:right}form.croix button{margin:0}
+#duel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#duel[hidden]{display:none}
+#duel div{flex:1;background:#ffffff14;border-radius:10px;padding:6px 10px;font-size:13px}#duel b{display:block;font-size:20px;color:var(--jeton)}
+.c.porte{overflow:visible;z-index:3}
+.c .pts{position:absolute;top:-11px;right:-11px;min-width:24px;height:24px;padding:0 4px;border-radius:12px;background:#1d8a4e;color:#fff;border:2px solid #fff;font:800 13px/20px system-ui;text-align:center;box-shadow:0 2px 5px #0008;pointer-events:none}
+.c .pts.rouge{background:var(--corail)}
+#sablier{position:sticky;top:4px;z-index:5;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;background:#0c252d;border-radius:12px;padding:6px 12px;margin-bottom:6px}
+#sablier[hidden]{display:none}#sablier b{font:800 34px system-ui;text-align:center;font-variant-numeric:tabular-nums;color:#fff}
+#sablier button{border:0;background:none;font-size:24px}
+#sablier i{grid-column:1/-1;height:8px;border-radius:4px;background:var(--jeton);transition:width 1s linear}
+#sablier.urgent b{color:var(--corail);animation:bat .5s infinite alternate}#sablier.urgent i{background:var(--corail)}
+@keyframes bat{to{transform:scale(1.18)}}
 </style>
 </head>
 <body>
 <header><h1>Sept Jetons</h1><input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:6px;width:45%"></header>
 <div id="info" style="margin-bottom:6px"></div>
+<div id="duel" hidden></div>
 <select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><select id="duree" hidden><option value="0"></option><option value="120"></option><option value="180" selected></option></select>
 <div id="accueil" hidden><h1>Sept Jetons</h1><button id="a-nouvelle" class="jouer">▶ Nouvelle partie</button><button id="a-reprendre">⏯ Reprendre la dernière partie</button><button id="a-histo">🕘 Historique</button><button id="a-stats">📊 Statistiques</button></div>
 <nav class="barre">
@@ -143,6 +156,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 <div id="marque"></div>
 <div id="essai" hidden><input id="mot-essai" placeholder="Ce mot existe-t-il ?" autocomplete="off" style="padding:8px;width:100%;margin-bottom:4px"><p id="rep-essai"></p></div>
 <button id="retour" hidden style="width:100%;padding:8px;margin-bottom:4px">Revenir au jeu</button>
+<div id="sablier" hidden><b></b><button id="son" type="button"></button><i></i></div>
 <div id="plateau"></div>
 <div id="chevalet"></div>
 <div class="actions">
@@ -152,7 +166,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 </div>
 <p id="msg">Touchez une lettre, puis une case. Le premier mot passe par l’étoile.</p>
 <section class="carte"><h2>Feuille de match</h2><div id="feuille"></div></section>
-<dialog id="fen-histo" class="carte boite"><h2>Historique des parties</h2><div id="historique"></div><form method="dialog"><button>Fermer</button></form></dialog>
+<dialog id="fen-histo" class="carte boite"><form method="dialog" class="croix"><button>✕ Fermer</button></form><h2>Historique des parties</h2><div id="historique"></div></dialog>
 <dialog id="boite" class="carte boite"></dialog>
 <section class="carte" id="revue" hidden><h2>Mots valables d’un tour joué</h2>
   <div class="ligne"><select id="tour" aria-label="Tour"></select><button id="liste">Voir les mots</button></div>
@@ -413,8 +427,9 @@ function evaluer(){
   }
   mots=mots.filter(m=>m.n>1);
   if(!mots.length) return {err:'Un mot compte au moins 2 lettres.'};
-  if(!grille[7][7]){ if(!pose.some(p=>p.r==7&&p.c==7)) return {err:'Le premier mot doit passer par l’étoile.'} }
-  else if(!mots.some(m=>m.ancien)) return {err:'Le mot doit toucher les lettres déjà posées.'};
+  const brut=mots.reduce((s,m)=>s+m.pts,0)+(pose.length==7?50:0);
+  if(!grille[7][7]){ if(!pose.some(p=>p.r==7&&p.c==7)) return {err:'Le premier mot doit passer par l’étoile.',brut} }
+  else if(!mots.some(m=>m.ancien)) return {err:'Le mot doit toucher les lettres déjà posées.',brut};
   const pts=mots.reduce((s,m)=>s+m.pts,0)+(pose.length==7?50:0);
   const faux=mots.find(m=>!DICO.has(m.texte));
   if(faux) return {pts:0,brut:pts,faux:true,n:pose.length,texte:faux.texte+', non valide'};
@@ -828,8 +843,20 @@ function boite(titre,...n){const d=$('boite');d.oncancel=d.onclose=null;d.innerH
 const fermer=()=>$('boite').close();
 
 const dessinerBase=dessiner;
+// pastille des points posée sur la dernière lettre du mot
+function pastille(){
+  for(const x of $('plateau').querySelectorAll('.pts')){x.parentNode.classList.remove('porte');x.remove()}
+  if(apercu||!pret||!pose.length) return;
+  const e=evaluer(), v=e.faux?e.brut:e.err?e.brut:e.pts;
+  if(v===undefined) return;
+  const p=pose.reduce((a,b)=>b.r+b.c>a.r+a.c?b:a);
+  const b=[...$('plateau').children].find(x=>+x.dataset.r==p.r&&+x.dataset.c==p.c);
+  const rouge=modeDe(graine)=='entrainement'&&(e.faux||e.err);
+  b.classList.add('porte');b.append(el('i',String(v),rouge?'pts rouge':'pts'));
+}
 dessiner=function(){
   dessinerBase();
+  queueMicrotask(pastille);
   const train=modeDe(graine)=='entrainement';
   $('essai').hidden=!train;$('retour').hidden=!apercu;
   if(apercu){
@@ -886,7 +913,9 @@ function motsDuTour(n){
   const remplir=q=>{liste.innerHTML='';for(const k of tous.filter(k=>k.mot.startsWith(q))){const b=bouton(k.mot+' ('+k.pos+') '+k.pts+' pts',()=>voirMot(n,k.mot,k.pos));b.style.width='100%';liste.append(b)}};
   champ.oninput=()=>{const q=net(champ.value);remplir(q);chercherMot(champ.value,rep,!q?'':tous.some(k=>k.mot==q)?'Jouable à ce tour. ':'Non jouable à ce tour. ')};
   remplir('');
-  boite(tous.length+' mots au tour '+n,champ,rep,liste,bouton('Fermer',fermer));
+  const croix=bouton('✕ Fermer',fermer);croix.className='croix';
+  liste.style.cssText='max-height:45vh;overflow:auto';
+  boite(tous.length+' mots au tour '+n,champ,rep,liste).prepend(croix);
 }
 
 function resultat(){
@@ -913,7 +942,7 @@ async function partagerPartie(n){
   const d=JSON.parse(localStorage.getItem('septjetons-'+n)), nom=$('pseudo').value.trim()||(prompt('Votre pseudo ?')||'').trim();
   if(!nom) return;
   $('pseudo').value=nom;$('pseudo').onchange();
-  const url=location.href.split('#')[0]+'#'+n;
+  const url=lien(n);
   try{
     let id=localStorage.getItem('septjetons-id');
     if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
@@ -956,13 +985,31 @@ historique=function(){
 $('voir-histo').onclick=()=>{historique();$('fen-histo').showModal()};
 $('partager').onclick=()=>partagerPartie(graine);
 
+function lien(n){
+  const d=localStorage.getItem('septjetons-duree-'+n)??'180';
+  return location.href.split('#')[0]+'#'+n+'-'+(modeDe(n)=='entrainement'?'e':'o')+'-'+d;
+}
+function rejoindre(mode,duree){
+  const nom=el('input');nom.placeholder='Votre pseudo';nom.maxLength=20;nom.value=$('pseudo').value;nom.style.width='100%';
+  const go=bouton('▶ Jouer',()=>{
+    if(!nom.value.trim()){nom.focus();return}
+    $('pseudo').value=nom.value.trim();
+    localStorage.setItem('septjetons-mode-'+graine,mode);
+    localStorage.setItem('septjetons-duree-'+graine,duree);
+    localStorage.setItem('septjetons-jeu-'+graine,'ami');
+    $('duree').value=duree;reste=null;pret=true;
+    $('pseudo').onchange();fermer();dessiner();sauver();verifierAmis();
+  });
+  go.className='lancer';
+  boite('Vous êtes invité',el('p','Mode '+(mode=='entrainement'?'entraînement':'officiel')+' · '+(+duree?duree/60+' min par tour':'sans chrono')),nom,go).oncancel=e=>e.preventDefault();
+}
 function inviter(n,suite){
   const nom=el('input');nom.placeholder='Votre pseudo';nom.maxLength=20;nom.value=$('pseudo').value;nom.style.width='100%';
   const valider=()=>{
     if(!nom.value.trim()){nom.focus();return false}
     $('pseudo').value=nom.value.trim();$('pseudo').onchange();return true;
   };
-  const url=location.href.split('#')[0]+'#'+n, info=el('p','Envoyez le lien, puis commencez.');
+  const url=lien(n), info=el('p','Envoyez le lien, puis commencez.');
   const envoi=bouton('📤 Envoyer l’invitation',()=>{
     if(!valider()) return;
     const texte=$('pseudo').value+' vous invite à une partie de Sept Jetons.';
@@ -1032,9 +1079,54 @@ $('a-nouvelle').onclick=()=>configurer(true);
 $('a-histo').onclick=()=>$('voir-histo').click();
 $('a-stats').onclick=()=>$('voir-stats').click();
 $('maison').onclick=()=>{location.hash=''};
+function duel(){
+  const z=$('duel');z.innerHTML='';
+  z.hidden=accueil||!amis.length||localStorage.getItem('septjetons-jeu-'+graine)=='solo';
+  if(z.hidden) return;
+  for(const [nom,pts,n] of [['Moi',total,coup-1],...amis.map(a=>[a.nom,a.total,a.coup])]){
+    const d=el('div',nom+' · '+n+' coup'+(n>1?'s':''));d.append(el('b',pts+' pts'));z.append(d);
+  }
+}
+const classementBase=classement;
+classement=async function(){await classementBase();duel()};
+setInterval(()=>{if(!accueil&&!attente&&!fini&&!document.hidden&&localStorage.getItem('septjetons-jeu-'+graine)=='ami') classement()},5000);
+// grand chrono et petite musique (composée ici) qui accélère
+let audio=null, muet=localStorage.getItem('septjetons-muet')=='1', note=0;
+addEventListener('pointerdown',()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}});
+const enCours=()=>!accueil&&pret&&!fini&&+$('duree').value>0&&reste!==null&&!document.hidden;
+function afficherSon(){$('son').textContent=muet?'🔇':'🔊'}
+$('son').onclick=()=>{muet=!muet;localStorage.setItem('septjetons-muet',muet?'1':'0');afficherSon()};
+afficherSon();
+setInterval(()=>{
+  const z=$('sablier'), duree=+$('duree').value;
+  z.hidden=accueil||fini||!pret||!duree;
+  if(z.hidden) return;
+  const t=Math.max(reste??duree,0);
+  z.querySelector('b').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  z.querySelector('i').style.width=100*t/duree+'%';
+  z.classList.toggle('urgent',t<=20);
+},200);
+function jouerNote(){
+  let pause=500;
+  if(enCours()&&!muet&&audio){
+    const part=Math.max(reste,0)/+$('duree').value;
+    pause=reste<=10?140:180+520*part;
+    const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime;
+    o.type='triangle';
+    o.frequency.value=[262,330,392,440,392,330,294,349][note++%8]*(reste<=20?1.5:1);
+    g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.14);
+  }
+  setTimeout(jouerNote,pause);
+}
+jouerNote();
 function demarrer(){
   if(accueil){pret=false;return}
-  if(!modeDe(graine)&&!fini){pret=false;return configurer(false)}
+  if(!modeDe(graine)&&!fini){
+    pret=false;
+    const [,m,d]=location.hash.slice(1).split('-');
+    return m&&['0','120','180'].includes(d)?rejoindre(m=='e'?'entrainement':'officiel',d):configurer(false);
+  }
   const t=localStorage.getItem('septjetons-duree-'+graine);
   if(coup==1&&t!==null) $('duree').value=t;
   verifierAmis();
