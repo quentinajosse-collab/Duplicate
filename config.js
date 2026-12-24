@@ -1,2 +1,1 @@
-// Collez l'adresse de votre base Firebase entre les guillemets, sans / à la fin
-window.BASE='';
+window.BASE='https://duplicate-112c8-default-rtdb.europe-west1.firebasedatabase.app';
