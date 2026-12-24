@@ -140,6 +140,9 @@ const NOM={
 };
 let grille=Array.from({length:15},()=>Array(15).fill(null));
 let sac=[],tirage=[],pose=[],sel=null,coup=1,total=0,fini=false;
+// ordre d'affichage du chevalet (le tirage garde son ordre : la partie reste la même pour tous)
+let ordre=[];
+const rangement=()=>ordre.length==tirage.length?ordre:[...tirage.keys()];
 for(const l in L) for(let i=0;i<L[l][0];i++) sac.push(l);
 const $=id=>document.getElementById(id);
 const DICO=new Set(), ARBRE={};
@@ -158,7 +161,7 @@ function hasard(){
 }
 function sauver(){
   try{
-    localStorage.setItem(CLE,JSON.stringify({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste,msg:$('msg').textContent,
+    localStorage.setItem(CLE,JSON.stringify({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste,ordre,msg:$('msg').textContent,
       histo,tours,bilanJ,niveau:$('niveau').value,duree:$('duree').value}));
   }catch(e){}
 }
@@ -168,6 +171,7 @@ function reprendrePartie(){
   if(!d) return false;
   ({grille,sac,tirage,coup,total,totalOrdi,fini,etat,reste}=d);
   $('niveau').value=d.niveau;$('duree').value=d.duree;
+  ordre=d.ordre||[];
   histo=d.histo||[];tours=d.tours||[];
   bilanJ=d.bilanJ||bilanJ;
   return true;
@@ -266,8 +270,8 @@ function dessiner(){
     $('plateau').append(b);
   }
   $('chevalet').innerHTML='';
-  tirage.forEach((l,i)=>{
-    const b=document.createElement('button');
+  rangement().forEach(i=>{
+    const l=tirage[i], b=document.createElement('button');
     b.className='j'+(sel===i?' sel':'');
     b.innerHTML=l+'<small>'+L[l][1]+'</small>';
     if(pose.some(p=>p.i===i)) b.style.visibility='hidden';
@@ -410,7 +414,7 @@ function jouer(joueur){
       sac.push(...tirage);tirage=[];
       $('msg').textContent='Aucun mot possible, nouveau tirage.';
     }
-    coup++;piocher();
+    coup++;ordre=[];piocher();
     if(fini) $('msg').textContent='Partie terminée. Vous '+total+(totalOrdi?', ordinateur '+totalOrdi:', top '+bilanJ.top)+' ('+pct(total,totalOrdi||bilanJ.top)+').';
     pret=true;reste=null;dessiner();feuille();sauver();classement();enregistrer();
     if(fini) bilanFin();
@@ -534,7 +538,16 @@ function lacher(e){
   g.ombre.remove();
   ignorer=true;setTimeout(()=>ignorer=false,50);
   const cible=e.type=='pointerup'&&document.elementFromPoint(e.clientX,e.clientY-40)?.closest('[data-r]');
-  if(pret&&!fini&&e.type=='pointerup'){
+  const zone=$('chevalet').getBoundingClientRect();
+  // le doigt est sur le chevalet : on range la lettre à cet endroit
+  if(pret&&!fini&&e.type=='pointerup'&&e.clientY>zone.top+22&&e.clientY<zone.bottom+30){
+    const autres=[...$('chevalet').children].filter(b=>+b.dataset.i!==g.i);
+    const place=autres.filter(b=>{const x=b.getBoundingClientRect();return x.left+x.width/2<e.clientX}).length;
+    const nouveau=rangement().filter(i=>i!==g.i);
+    nouveau.splice(place,0,g.i);ordre=nouveau;
+    if(g.p) pose.splice(pose.indexOf(g.p),1);
+    sauver();
+  }else if(pret&&!fini&&e.type=='pointerup'){
     const r=cible?+cible.dataset.r:-1, c=cible?+cible.dataset.c:-1;
     const libre=cible&&!lire(r,c);
     if(g.p){
