@@ -128,6 +128,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #accueil[hidden]{display:none}#accueil h1{color:#fff;font-size:34px;text-align:center;margin:0 0 14px}
 #a-nouvelle{width:100%;padding:16px;border:0;border-radius:14px;background:var(--jeton);color:var(--encre);font-size:19px;font-weight:800;margin-bottom:14px}
 #accueil .carte{color:var(--encre);margin-bottom:12px}
+.avec{font-weight:700;color:#173f4a}.avec:empty{display:none}
 </style>
 </head>
 <body>
@@ -961,7 +962,7 @@ function supprimer(n){
   if(!confirm('Supprimer cette partie de l’historique ?')) return;
   const tout=local();for(const k in tout) delete tout[k][n];
   localStorage.setItem('septjetons-stats',JSON.stringify(tout));
-  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-']) localStorage.removeItem('septjetons-'+x+n);
+  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-','avec-']) localStorage.removeItem('septjetons-'+x+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
   if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
@@ -981,7 +982,7 @@ historique=function(){
   for(const p of parties){
     const bloc=el('div',null,'tour'), tete=el('header'), corps=el('div',null,'part');
     tete.append(el('span',p.jour?new Date(p.jour+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long',year:'numeric'}):'Date inconnue'),el('strong',p.total+' pts'));
-    corps.append(el('div','🕒 '+horaire(p.n)),el('div',[pct(p.total,p.bilanJ.top)+' du top',(p.coup-1)+' coups',modeDe(p.n)=='entrainement'?'entraînement':'officiel',p.fini?'terminée':'en cours'].join(' · ')),
+    corps.append(avec(p.n,p.total),el('div','🕒 '+horaire(p.n)),el('div',[pct(p.total,p.bilanJ.top)+' du top',(p.coup-1)+' coups',modeDe(p.n)=='entrainement'?'entraînement':'officiel',p.fini?'terminée':'en cours'].join(' · ')),
       bouton(p.fini?'Revoir':'Reprendre',()=>{if(p.n===graine)$('fen-histo').close();else location.hash=p.n}),bouton('Partager',()=>partagerPartie(p.n)),bouton('Supprimer',()=>supprimer(p.n)));
     bloc.append(tete,corps);h.append(bloc);
   }
@@ -1145,6 +1146,18 @@ function statsPartie(){
     el('h3','Tour par tour'),tableau(['Tour',...noms],lignes.map((l,k)=>[tours[k].n,...l.map(c=>c?(c.m||'passé')+' '+c.p:'–')])));
 }
 $('voir-stats').addEventListener('click',async()=>{statsPartie();await classement();statsPartie()});
+// joueurs d'une partie : mémorisés, puis rafraîchis depuis la base
+function avec(n,monTotal){
+  const z=el('div',null,'avec'), cache='septjetons-avec-'+n;
+  const montrer=l=>{z.textContent=l.length?'👥 Avec '+l.map(a=>a.nom+' ('+a.total+' pts'+(a.total<monTotal?', derrière toi':a.total>monTotal?', devant toi':', à égalité')+')').join(', '):''};
+  try{montrer(JSON.parse(localStorage.getItem(cache))||[])}catch(e){}
+  if(BASE) fetch(BASE+'/scores/'+n+'.json').then(r=>r.ok?r.json():Promise.reject()).then(tous=>{
+    const moi=localStorage.getItem('septjetons-id');
+    const l=Object.entries(tous||{}).filter(([k])=>k!==moi).map(([,v])=>({nom:v.nom,total:v.total}));
+    localStorage.setItem(cache,JSON.stringify(l));montrer(l);
+  }).catch(()=>{});
+  return z;
+}
 function demarrer(){
   if(accueil){pret=false;return}
   if(!modeDe(graine)&&!fini){
