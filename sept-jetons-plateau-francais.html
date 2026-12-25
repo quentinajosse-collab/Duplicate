@@ -180,6 +180,18 @@ body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!i
 #compo button{flex:1;border:0;border-radius:10px;padding:10px;font-weight:700;background:#e4ecea;color:var(--encre)}
 .mot-compo{width:100%;display:flex;justify-content:center;gap:4px}.mot-compo:empty{display:none}#compo .mot-compo button{flex:0 0 36px;padding:6px 0;background:var(--jeton);font-size:19px}
 #chevalet .pris{opacity:.45;outline:3px solid #5aa9d6}
+dialog{border:0!important;border-radius:22px!important;box-shadow:0 18px 50px #000a;animation:surgir .22s ease-out}
+dialog::backdrop{background:#06151acc!important;backdrop-filter:blur(3px)}
+@keyframes surgir{from{opacity:0;transform:translateY(16px) scale(.94)}}
+.boite h2{margin:-12px -12px 12px;padding:16px;background:linear-gradient(135deg,#173f4a,#2f7fb5);color:#fff;text-align:center;font-size:19px}
+.boite .croix+h2{margin-top:36px}
+.avis{width:min(86vw,340px);padding:22px 18px;text-align:center;background:#fff;color:var(--encre)}
+.avis .icone{width:64px;height:64px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:32px;background:linear-gradient(#ffe391,#ffcd3c)}
+.avis h2{margin:12px 0 4px;font-size:20px}.avis p{margin:0 0 14px;color:#456}.avis input{width:100%;padding:11px;border:2px solid #e4ecea;border-radius:10px;margin-bottom:12px;font-size:16px;box-sizing:border-box}
+.avis div:last-child{display:flex;gap:8px}.avis button{flex:1;padding:12px;border:0;border-radius:12px;background:#e4ecea;color:var(--encre);font-weight:700;font-size:15px}.avis button.principal{background:var(--jeton)}
+body.compose .actions{display:none}
+#compo .sens{width:100%;display:flex;gap:8px}#compo .sens button{padding:16px;font-size:16px;border:3px solid var(--jeton);background:transparent;color:#fff}
+#compo .sens button.actif{background:var(--jeton);color:var(--encre)}#compo button.valider{flex:2;background:#1d8a4e;color:#fff}
 </style>
 </head>
 <body>
@@ -1020,7 +1032,7 @@ async function verifierAmis(){
 setInterval(()=>{if(attente&&!document.hidden) verifierAmis()},4000);
 
 async function partagerPartie(n){
-  const d=JSON.parse(localStorage.getItem('septjetons-'+n)), nom=$('pseudo').value.trim()||(prompt('Votre pseudo ?')||'').trim();
+  const d=JSON.parse(localStorage.getItem('septjetons-'+n)), nom=$('pseudo').value.trim()||(await demander('👤','Votre pseudo','Il apparaîtra sur la feuille de match.','Valider','')||'').trim();
   if(!nom) return;
   $('pseudo').value=nom;$('pseudo').onchange();
   const url=lien(n);
@@ -1034,11 +1046,11 @@ async function partagerPartie(n){
   if(navigator.share) navigator.share({title:'Sept Jetons',text:texte,url}).catch(()=>{});
   else navigator.clipboard.writeText(texte+' '+url).then(()=>alert('Lien copié.')).catch(()=>prompt('Lien à copier',url));
 }
-function supprimer(n){
-  if(!confirm('Supprimer cette partie de l’historique ?')) return;
+async function supprimer(n){
+  if(!await demander('🗑','Supprimer cette partie ?','Elle disparaîtra de votre historique.','Supprimer')) return;
   const tout=local();for(const k in tout) delete tout[k][n];
   localStorage.setItem('septjetons-stats',JSON.stringify(tout));
-  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-','avec-','essais-']) localStorage.removeItem('septjetons-'+x+n);
+  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-','avec-','essais-','attente-']) localStorage.removeItem('septjetons-'+x+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
   if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
@@ -1079,7 +1091,7 @@ function lien(n){
 }
 function rejoindre(mode,duree){
   const nom=el('input');nom.placeholder='Votre pseudo';nom.maxLength=20;nom.value=$('pseudo').value;nom.style.width='100%';
-  const go=bouton('▶ Jouer',()=>{
+  const go=bouton('✓ Accepter et jouer',()=>{
     if(!nom.value.trim()){nom.focus();return}
     $('pseudo').value=nom.value.trim();
     localStorage.setItem('septjetons-mode-'+graine,mode);
@@ -1089,7 +1101,11 @@ function rejoindre(mode,duree){
     $('pseudo').onchange();fermer();dessiner();sauver();verifierAmis();
   });
   go.className='lancer';
-  boite('Vous êtes invité',el('p','Mode '+(mode=='entrainement'?'entraînement':'officiel')+' · '+dureeTexte(duree)),nom,go).oncancel=e=>e.preventDefault();
+  boite('Vous êtes invité',el('p','Mode '+(mode=='entrainement'?'entraînement':'officiel')+' · '+dureeTexte(duree)),nom,go,bouton('✎ Proposer d’autres réglages',()=>{
+    if(!nom.value.trim()){nom.focus();return}
+    $('pseudo').value=nom.value.trim();$('pseudo').onchange();
+    $('duree').value=duree;configurer(true,{mode,jeu:'ami'});
+  })).oncancel=e=>e.preventDefault();
 }
 function inviter(n,suite){
   const nom=el('input');nom.placeholder='Votre pseudo';nom.maxLength=20;nom.value=$('pseudo').value;nom.style.width='100%';
@@ -1104,7 +1120,7 @@ function inviter(n,suite){
     if(navigator.share) navigator.share({title:'Sept Jetons',text:texte,url}).catch(()=>{});
     else navigator.clipboard.writeText(url).then(()=>info.textContent='Lien copié.').catch(()=>prompt('Lien à copier',url));
   });
-  const go=bouton('▶ Jouer',()=>{if(valider()) suite()});
+  const go=bouton('▶ Attendre sa réponse',()=>{if(!valider()) return;localStorage.setItem('septjetons-attente-'+n,'1');suite()});
   envoi.className=go.className='lancer';
   boite('Jouer avec un ami',nom,info,envoi,go).oncancel=e=>e.preventDefault();
 }
@@ -1113,9 +1129,9 @@ function dureeTexte(d){
   const m=Math.floor(d/60), x=d%60;
   return [m?m+' min':'',x?x+' s':''].join(' ').trim()+' par tour';
 }
-function configurer(nouvelle){
+function configurer(nouvelle,propose){
   const d0=$('duree').value, fixe=['0','120','180'].includes(d0);
-  const c={mode:modeDe(graine)||'officiel',duree:fixe?d0:'libre',jeu:nouvelle?'solo':localStorage.getItem('septjetons-jeu-'+graine)||'ami'};
+  const c={mode:modeDe(graine)||'officiel',duree:fixe?d0:'libre',jeu:nouvelle?'solo':localStorage.getItem('septjetons-jeu-'+graine)||'ami',...propose};
   const groupe=(cle,options)=>{
     const g=el('div',null,'choix');
     for(const [v,t] of options){
@@ -1146,19 +1162,19 @@ function configurer(nouvelle){
     localStorage.setItem('septjetons-jeu-'+n,c.jeu);
     const jouerPartie=()=>{
       if(nouvelle){location.hash=n;return}
-      $('duree').value=duree;reste=null;pret=true;fermer();dessiner();sauver();verifierAmis();
+      $('duree').value=duree;reste=null;pret=true;fermer();dessiner();sauver();demarrer();
     };
     if(c.jeu=='solo') jouerPartie(); else inviter(n,jouerPartie);
   });
   lancer.className='lancer';
   const d=boite(nouvelle?'Nouvelle partie':'Configurer la partie',el('b','Joueurs'),groupe('jeu',[['solo','Solo'],['ami','Avec un ami']]),
     el('b','Mode'),modes,aide,el('b','Temps par tour'),temps,libre,lancer);
-  if(nouvelle) d.append(bouton('Annuler',fermer));
+  if(nouvelle) d.append(bouton('Annuler',propose?()=>{fermer();demarrer()}:fermer));
   else d.oncancel=e=>e.preventDefault();
 }
 $('nouvelle').onclick=()=>{$('fin').close();configurer(true)};
-$('recommencer').onclick=()=>{
-  if(!confirm('Recommencer cette partie depuis le début ? Ta progression sera effacée.')) return;
+$('recommencer').onclick=async()=>{
+  if(!await demander('🔄','Recommencer la partie ?','Votre progression sera effacée.','Recommencer')) return;
   localStorage.removeItem('septjetons-'+graine);for(const x of ['mode-','debut-','temps-','essais-']) localStorage.removeItem('septjetons-'+x+graine);
   location.hash=graine;location.reload();
 };
@@ -1397,7 +1413,7 @@ let compo=null;
 function poserCompo(){
   pose=[];sel=null;
   const d=compo.dep;
-  if(d){
+  if(d&&compo.h!==null){
     let {r,c}=d;
     for(const l of compo.liste){
       while(r<15&&c<15&&grille[r][c]) compo.h?c++:r++;
@@ -1420,14 +1436,19 @@ function choisirLettre(i){
 function afficherCompo(){
   const z=$('compo');z.innerHTML='';
   if(compo&&compo.tour!==tours.length) compo=null;
+  document.body.classList.toggle('compose',!!compo&&!fini&&!accueil);
   if(accueil||fini||!pret) return;
-  if(!compo){z.append(bouton('🔤 Composer un mot',()=>{compo={tour:tours.length,liste:[],h:true,dep:null};pose=[];sel=null;dessiner()}));return}
+  if(!compo){z.append(bouton('🔤 Composer un mot',()=>{compo={tour:tours.length,liste:[],h:null,dep:null};pose=[];sel=null;dessiner()}));return}
   for(const b of $('chevalet').querySelectorAll('[data-i]')) b.classList.toggle('pris',compo.liste.some(x=>x.i===+b.dataset.i));
   const mot=el('div',null,'mot-compo');
   for(const x of compo.liste) mot.append(bouton(x.l,()=>choisirLettre(x.i)));
-  z.append(el('p',!compo.liste.length?'Touchez les lettres du chevalet dans l’ordre.':compo.dep?'Touchez une autre case pour déplacer le mot.':'Touchez la case de départ sur le plateau.'),mot,
-    bouton(compo.h?'➡ Horizontal':'⬇ Vertical',()=>{compo.h=!compo.h;poserCompo()}),
-    bouton('✕ Quitter',()=>{compo=null;pose=[];sel=null;dessiner()}));
+  const sens=el('div',null,'sens');
+  for(const [h,t] of [[true,'➡ Horizontal'],[false,'⬇ Vertical']]){
+    const b=bouton(t,()=>{compo.h=h;poserCompo()});if(compo.h===h) b.className='actif';sens.append(b);
+  }
+  z.append(el('p',!compo.liste.length?'Touchez les lettres du chevalet dans l’ordre.':compo.h===null?'Choisissez : horizontal ou vertical ?':compo.dep?'Touchez une autre case pour déplacer le mot.':'Touchez la case de départ sur le plateau.'),mot,sens);
+  if(pose.length){const v=bouton('✓ Valider ce mot',()=>$('ok').click());v.className='valider';z.append(v)}
+  z.append(bouton('✕ Quitter',()=>{compo=null;pose=[];sel=null;dessiner()}));
 }
 $('chevalet').addEventListener('click',e=>{
   const b=e.target.closest('[data-i]');
@@ -1439,10 +1460,41 @@ const toucherSansCompo=toucher;
 toucher=function(r,c){
   // l'ancienne méthode reste active tant qu'aucun mot n'est composé
   if(!compo||!compo.liste.length||sel!==null||apercu||!pret) return toucherSansCompo(r,c);
+  if(compo.h===null) return alert('Choisissez d’abord horizontal ou vertical.');
   compo.dep={r,c};poserCompo();
 };
+// fenêtres d'avis, de confirmation et de saisie
+function demander(icone,titre,texte,oui,saisie){
+  return new Promise(fin=>{
+    const d=el('dialog',null,'avis'), champ=el('input'), rangee=el('div');let rep=null;
+    d.append(el('div',icone,'icone'),el('h2',titre),el('p',texte));
+    if(saisie!==undefined){champ.maxLength=20;champ.value=saisie;d.append(champ)}
+    const ok=bouton(oui||'OK',()=>{rep=saisie!==undefined?champ.value:true;d.close()});ok.className='principal';
+    if(oui) rangee.append(bouton('Annuler',()=>d.close()));
+    rangee.append(ok);d.append(rangee);
+    d.addEventListener('close',()=>{d.remove();fin(rep)});
+    document.body.append(d);d.showModal();
+  });
+}
+window.alert=m=>{demander('💡','Attention',m)};
+// salle d'attente : la partie démarre dès que l'ami a accepté
+function attendre(){
+  pret=false;
+  const cleAttente='septjetons-attente-'+graine;
+  let minuteur;
+  const partir=()=>{clearInterval(minuteur);localStorage.removeItem(cleAttente);pret=true;fermer();dessiner();sauver();verifierAmis()};
+  boite('En attente de votre ami',el('p','⏳','grand'),el('p','La partie commence dès qu’il a accepté. S’il propose d’autres réglages, ouvrez le nouveau lien qu’il vous envoie.'),
+    bouton('📤 Renvoyer l’invitation',()=>{
+      const url=lien(graine);
+      if(navigator.share) navigator.share({title:'Sept Jetons',url}).catch(()=>{});
+      else navigator.clipboard.writeText(url).then(()=>alert('Lien copié.')).catch(()=>{});
+    }),bouton('Commencer sans attendre',partir),bouton('🏠 Accueil',()=>{location.hash=''})).oncancel=e=>e.preventDefault();
+  const voir=async()=>{await classement();if(amis.length&&localStorage.getItem(cleAttente)) partir()};
+  minuteur=setInterval(voir,2000);voir();
+}
 function demarrer(){
   if(accueil){pret=false;return}
+  if(localStorage.getItem('septjetons-attente-'+graine)&&coup==1) return attendre();
   dessiner(); // affiche d'emblée la vérification de mot en entraînement
   if(!modeDe(graine)&&!fini){
     pret=false;
