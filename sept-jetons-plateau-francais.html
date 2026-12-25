@@ -587,7 +587,9 @@ async function classement(){
       if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
       const fiche={nom,total,coup:coup-1,ordi:totalOrdi,top:bilanJ.top};
       const envoyer=x=>fetch(url+'/'+id+'.json',{method:'PUT',body:JSON.stringify(x)});
-      let env=await envoyer({...fiche,tours:tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul}))});
+      let env=await envoyer({...fiche,tours:tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul,x:t.moi?.pos||''}))});
+      // règles de base plus strictes : le détail sans la case
+      if(!env.ok) env=await envoyer({...fiche,tours:tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul}))});
       // si les règles de la base refusent le détail, on garde au moins le score
       if(!env.ok) env=await envoyer(fiche);
       if(!env.ok) throw 0;
@@ -928,9 +930,11 @@ dessiner=function(){
   }
 };
 function voirAmi(n,t){
-  const m=t.m.split(',')[0], coups=calculer(n);
+  const m=t.m.split(',')[0];
+  if(t.x) return voirMot(n,m,t.x);
+  const coups=calculer(n);
   const k=coups.find(k=>k.mot==m&&k.pts==t.p)||coups.find(k=>k.mot==m);
-  if(k) voirMot(n,k.mot,k.pos); else alert(t.m+' : coup non valide, impossible de le placer sur le plateau.');
+  if(k) voirMot(n,k.mot,k.pos); else alert(t.m+' : la case de ce coup n’a pas été enregistrée.');
 }
 function voirMot(n,mot,pos){
   // un second clic sur le même mot rend le plateau normal
@@ -995,7 +999,7 @@ async function partagerPartie(n){
   try{
     let id=localStorage.getItem('septjetons-id');
     if(!id){id='j'+Math.random().toString(36).slice(2,12);localStorage.setItem('septjetons-id',id)}
-    const r=await fetch(BASE+'/scores/'+n+'/'+id+'.json',{method:'PUT',body:JSON.stringify({nom,total:d.total,coup:d.coup-1,ordi:0,top:d.bilanJ.top,tours:d.tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul}))})});
+    const r=await fetch(BASE+'/scores/'+n+'/'+id+'.json',{method:'PUT',body:JSON.stringify({nom,total:d.total,coup:d.coup-1,ordi:0,top:d.bilanJ.top,tours:d.tours.map(t=>({m:t.moi?t.moi.mot:'',p:t.moi?t.moi.pts:0,c:t.cumul,x:t.moi?.pos||''}))})});
     if(!r.ok) throw 0;
   }catch(e){alert('Feuille de match non envoyée : seul le lien sera partagé.')}
   const texte=nom+' a fait '+d.total+' pts. Feras-tu mieux ?';
