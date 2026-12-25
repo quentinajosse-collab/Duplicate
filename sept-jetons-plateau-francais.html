@@ -129,20 +129,30 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #a-nouvelle{width:100%;padding:16px;border:0;border-radius:14px;background:var(--jeton);color:var(--encre);font-size:19px;font-weight:800;margin-bottom:14px}
 #accueil .carte{color:var(--encre);margin-bottom:12px}
 .avec{font-weight:700;color:#173f4a}.avec:empty{display:none}
+header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!important}
+#accueil #installer{width:100%;padding:10px;margin-bottom:12px;border-radius:12px}#accueil #installer[hidden]{display:none}
+#joueur{width:100%;padding:10px;border-radius:8px;margin-bottom:8px;font-size:16px}
+.fiche2{background:#fff;color:var(--encre);border-radius:12px;border-left:8px solid #9bb;padding:10px;margin:8px 0;box-shadow:0 2px 6px #0002}
+.fiche2 p{margin:2px 0;text-align:center}.tuiles2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.tuiles2 div{background:#eef3f2;border-radius:8px;padding:6px;text-align:center;font-size:11px}.tuiles2 strong{display:block;font-size:15px}
+.rangee{display:grid;grid-template-columns:1fr 1.6fr auto;gap:8px;padding:5px 8px;border-radius:6px;margin-top:4px;font-size:13px}
+.vert{border-color:#1d8a4e!important}.orange{border-color:#e08a1e!important}.rouge{border-color:#d0473a!important}
+.rangee.vert{background:#d8f0e2}.rangee.orange{background:#fdebd0}.rangee.rouge{background:#f9dcd8}
+#duel div{border-left:6px solid #9bb}#duel div.vert{background:#1d8a4e}#duel div.orange{background:#b86d0f}#duel div.rouge{background:#b23b30}#duel span{font-size:12px}
 </style>
 </head>
 <body>
 <header><h1>Sept Jetons</h1><input id="pseudo" maxlength="20" placeholder="Votre pseudo" style="padding:6px;width:45%"></header>
 <div id="info" style="margin-bottom:6px"></div>
-<div id="duel" hidden></div>
-<select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><select id="duree" hidden><option value="0"></option><option value="120"></option><option value="180" selected></option></select>
+<select id="niveau" hidden><option value="-1"></option><option value="0" selected></option></select><input type="hidden" id="duree" value="180">
 <div id="accueil" hidden><h1>Sept Jetons</h1><button id="a-nouvelle" class="jouer">▶ Lancer une partie</button>
-<section class="carte" id="a-stats"><h2>Mes statistiques</h2></section><section class="carte" id="a-histo"><h2>Mes parties</h2></section></div>
+<section class="carte" id="a-stats"><h2>Statistiques des joueurs</h2></section><section class="carte" id="a-histo"><h2>Mes parties</h2></section></div>
 <nav class="barre">
 <button id="maison"><span>🏠</span>Accueil</button><button id="nouvelle" class="jouer">▶ Nouvelle partie</button><b id="chrono"></b>
 <button id="recommencer"><span>🔄</span>Recommencer</button><button id="voir-histo"><span>🕘</span>Historique</button><button id="voir-stats"><span>📊</span>Stats</button><button id="partager"><span>📤</span>Partager</button><button id="installer" hidden><span>📲</span>Installer</button>
 </nav>
 <div id="lettres" style="margin-bottom:6px;font-size:14px;line-height:1.7"></div>
+<div id="duel" hidden></div>
 <div id="marque"></div>
 <div id="essai" hidden><input id="mot-essai" placeholder="Ce mot existe-t-il ?" autocomplete="off" style="padding:8px;width:100%;margin-bottom:4px"><p id="rep-essai"></p></div>
 <button id="retour" hidden style="width:100%;padding:8px;margin-bottom:4px">Revenir au jeu</button>
@@ -164,8 +174,8 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
   <p id="verdict"></p><div id="mini" hidden></div><div id="mots"></div>
 </section>
 <dialog id="fin"></dialog>
-<dialog id="fenetre-stats" class="carte"><div id="en-cours"></div><h2>Mes statistiques</h2><div id="bilan-general"></div><button id="fermer-stats">Fermer</button></dialog>
-<div style="margin:12px 0">
+<dialog id="fenetre-stats" class="carte"><div id="en-cours"></div><div id="bilan-general" hidden></div><button id="fermer-stats">Fermer</button></dialog>
+<div hidden>
   <div id="zone">
     <h2 style="font-size:18px;margin-top:10px">Classement de cette partie</h2>
     <button id="voir" style="padding:6px">Actualiser</button>
@@ -836,7 +846,7 @@ fetch('dictionnaire.txt?v=3').then(r=>{if(!r.ok) throw 0;return r.text()}).then(
   pret=true;
   classement();
   feuille();
-  if(fini){$('msg').textContent='Partie terminée.';bilanFin()}
+  if(fini){$('msg').textContent='Partie terminée.'}
   else $('msg').textContent='Touchez une lettre, puis une case. Le premier mot passe par l’étoile.';
   demarrer();
 }).catch(()=>$('msg').textContent='Dictionnaire introuvable : ajoutez dictionnaire.txt à côté de sept-jetons.html.');
@@ -1006,7 +1016,7 @@ function rejoindre(mode,duree){
     $('pseudo').onchange();fermer();dessiner();sauver();verifierAmis();
   });
   go.className='lancer';
-  boite('Vous êtes invité',el('p','Mode '+(mode=='entrainement'?'entraînement':'officiel')+' · '+(+duree?duree/60+' min par tour':'sans chrono')),nom,go).oncancel=e=>e.preventDefault();
+  boite('Vous êtes invité',el('p','Mode '+(mode=='entrainement'?'entraînement':'officiel')+' · '+dureeTexte(duree)),nom,go).oncancel=e=>e.preventDefault();
 }
 function inviter(n,suite){
   const nom=el('input');nom.placeholder='Votre pseudo';nom.maxLength=20;nom.value=$('pseudo').value;nom.style.width='100%';
@@ -1025,8 +1035,14 @@ function inviter(n,suite){
   envoi.className=go.className='lancer';
   boite('Jouer avec un ami',nom,info,envoi,go).oncancel=e=>e.preventDefault();
 }
+function dureeTexte(d){
+  d=+d;if(!d) return 'sans chrono';
+  const m=Math.floor(d/60), x=d%60;
+  return [m?m+' min':'',x?x+' s':''].join(' ').trim()+' par tour';
+}
 function configurer(nouvelle){
-  const c={mode:modeDe(graine)||'officiel',duree:$('duree').value,jeu:nouvelle?'solo':localStorage.getItem('septjetons-jeu-'+graine)||'ami'};
+  const d0=$('duree').value, fixe=['0','120','180'].includes(d0);
+  const c={mode:modeDe(graine)||'officiel',duree:fixe?d0:'libre',jeu:nouvelle?'solo':localStorage.getItem('septjetons-jeu-'+graine)||'ami'};
   const groupe=(cle,options)=>{
     const g=el('div',null,'choix');
     for(const [v,t] of options){
@@ -1036,23 +1052,34 @@ function configurer(nouvelle){
     }
     return g;
   };
+  const champ=(v,max)=>{const i=el('input');i.type='number';i.min=0;i.max=max;i.value=v;i.style.width='70px';return i};
+  const s0=fixe?240:+d0, min=champ(Math.floor(s0/60),60), sec=champ(s0%60,59);
+  const libre=el('div');libre.append(min,' min ',sec,' s');
+  const aide=el('p',null,'aide'), modes=groupe('mode',[['officiel','Officiel'],['entrainement','Entraînement']]);
+  const temps=groupe('duree',[['0','Sans'],['120','2 min'],['180','3 min'],['libre','Libre']]);
+  const maj=()=>{
+    aide.textContent=c.mode=='officiel'
+      ?'Comme en compétition : aucune aide. Les points de votre coup s’affichent sans dire si le mot est valide.'
+      :'Pour progresser : une barre permet de vérifier si un mot existe et de lire sa définition. La pastille devient rouge si le coup n’est pas valide.';
+    libre.hidden=c.duree!='libre';
+  };
+  modes.onclick=temps.onclick=maj;maj();
   const lancer=bouton('▶ Commencer',()=>{
+    const duree=c.duree=='libre'?String(Math.floor(+min.value||0)*60+Math.floor(+sec.value||0)):c.duree;
+    if(c.duree=='libre'&&!(+duree>=10)){min.focus();alert('Choisissez au moins 10 secondes.');return}
     const n=nouvelle?(Math.random()*1e9|0)+1:graine;
     localStorage.setItem('septjetons-mode-'+n,c.mode);
-    localStorage.setItem('septjetons-duree-'+n,c.duree);
+    localStorage.setItem('septjetons-duree-'+n,duree);
     localStorage.setItem('septjetons-jeu-'+n,c.jeu);
     const jouerPartie=()=>{
       if(nouvelle){location.hash=n;return}
-      $('duree').value=c.duree;reste=null;pret=true;fermer();dessiner();sauver();verifierAmis();
+      $('duree').value=duree;reste=null;pret=true;fermer();dessiner();sauver();verifierAmis();
     };
     if(c.jeu=='solo') jouerPartie(); else inviter(n,jouerPartie);
   });
   lancer.className='lancer';
-  const d=boite(nouvelle?'Nouvelle partie':'Configurer la partie',
-    el('b','Joueurs'),groupe('jeu',[['solo','Solo'],['ami','Avec un ami']]),
-    el('b','Mode'),groupe('mode',[['officiel','Officiel'],['entrainement','Entraînement']]),
-    el('p','Entraînement : vérification des mots en direct.'),
-    el('b','Temps par tour'),groupe('duree',[['0','Sans'],['120','2 min'],['180','3 min']]),lancer);
+  const d=boite(nouvelle?'Nouvelle partie':'Configurer la partie',el('b','Joueurs'),groupe('jeu',[['solo','Solo'],['ami','Avec un ami']]),
+    el('b','Mode'),modes,aide,el('b','Temps par tour'),temps,libre,lancer);
   if(nouvelle) d.append(bouton('Annuler',fermer));
   else d.oncancel=e=>e.preventDefault();
 }
@@ -1075,18 +1102,22 @@ function horaire(n){
   const d=+localStorage.getItem('septjetons-debut-'+n), t=+localStorage.getItem('septjetons-temps-'+n), c=localStorage.getItem('septjetons-duree-'+n);
   return [d?'Commencée à '+new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Heure inconnue',
     d?'durée '+(t<60?t+' s':Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s'):'durée inconnue',
-    c===null?'':+c?c/60+' min par tour':'sans chrono'].filter(x=>x).join(' · ');
+    c===null?'':dureeTexte(c)].filter(x=>x).join(' · ');
 }
 $('accueil').hidden=!accueil;
 $('a-nouvelle').onclick=()=>configurer(true);
-if(accueil){$('a-stats').append($('bilan-general'));$('a-histo').append($('historique'));historique()}
+if(accueil){$('a-stats').append($('joueur'),$('fiche'));$('a-nouvelle').after($('installer'));$('joueur').onchange=()=>afficher();setTimeout(()=>afficher());$('a-histo').append($('historique'));historique()}
 $('maison').onclick=()=>{location.hash=''};
+const couleur=(p,top)=>!top?'':p>=.8*top?'vert':p>=.5*top?'orange':'rouge';
+const topSur=k=>tours.slice(0,k).reduce((s,t)=>s+(t.top?.pts||0),0);
 function duel(){
   const z=$('duel');z.innerHTML='';
   z.hidden=accueil||!amis.length||localStorage.getItem('septjetons-jeu-'+graine)=='solo';
   if(z.hidden) return;
-  for(const [nom,pts,n] of [['Moi',total,coup-1],...amis.map(a=>[a.nom,a.total,a.coup])]){
-    const d=el('div',nom+' · '+n+' coup'+(n>1?'s':''));d.append(el('b',pts+' pts'));z.append(d);
+  for(const [nom,pts,n,cumuls] of [['Moi',total,tours.length],...amis.map(a=>[a.nom,a.total,a.coup,a.tours])]){
+    // le % porte sur les tours que j'ai moi-même joués
+    const k=Math.min(n,tours.length), p=k<n?cumuls?.[k-1]?.c:pts, top=topSur(k);
+    const d=el('div',nom,couleur(p,top));d.append(el('b',pts+' pts'),el('span',top&&p!==undefined?pct(p,top)+' du top':'–'));z.append(d);
   }
 }
 const classementBase=classement;
@@ -1123,28 +1154,40 @@ function jouerNote(){
 }
 jouerNote();
 function statsPartie(){
-  const z=$('en-cours');z.innerHTML='';
-  if(accueil||!tours.length) return;
-  const noms=['Moi',...amis.map(a=>a.nom),'Top'];
-  // points tour par tour : moi, chaque ami (limité aux tours que j'ai joués), puis le top
-  const lignes=tours.map((t,k)=>[{m:t.moi?.mot,p:t.moi?.pts||0},...amis.map(a=>a.tours?.[k]),{m:t.top?.mot,p:t.top?.pts||0}]);
-  const totaux=noms.map((_,j)=>lignes.reduce((s,l)=>s+(l[j]?.p||0),0)), maxi=totaux[totaux.length-1];
-  const tableau=(tete,rangs)=>{
-    const t=el('table',null,'duo');
-    for(const [k,r] of [tete,...rangs].entries()){
-      const tr=el('tr');for(const v of r) tr.append(el(k?'td':'th',String(v)));t.append(tr);
-    }
-    return t;
-  };
-  const bilan=noms.slice(0,-1).map((nom,j)=>{
-    const joues=lignes.filter(l=>l[j]), best=joues.reduce((a,l)=>l[j].p>(a?.p||0)?l[j]:a,null);
-    const top=joues.reduce((s,l)=>s+l[l.length-1].p,0), pts=joues.reduce((s,l)=>s+l[j].p,0);
-    return [nom,pts,pct(pts,top),joues.filter(l=>l[j].p>0&&l[j].p>=l[l.length-1].p).length,joues.length?Math.round(pts/joues.length):0,best?best.m+' ('+best.p+')':'–'];
+  const z=$('en-cours');z.innerHTML='';z.append(el('h2','Partie en cours'));
+  if(!tours.length){z.append(el('p','Jouez un premier tour pour voir les statistiques.'));return}
+  const noms=['Moi',...amis.map(a=>a.nom)];
+  const coups=tours.map((t,k)=>[{m:t.moi?.mot,p:t.moi?.pts||0},...amis.map(a=>a.tours?.[k])]);
+  noms.forEach((nom,j)=>{
+    const l=coups.map((c,k)=>c[j]&&{...c[j],top:tours[k].top?.pts||0}).filter(x=>x);
+    const pts=l.reduce((s,x)=>s+x.p,0), top=l.reduce((s,x)=>s+x.top,0), best=l.reduce((a,x)=>x.p>(a?.p||0)?x:a,null);
+    z.append(fiche2(nom,pts+' pts',top?pct(pts,top)+' du top':'–',couleur(pts,top),
+      [['Tops',l.filter(x=>x.p&&x.p>=x.top).length+' / '+l.length],['Moyenne',l.length?Math.round(pts/l.length)+' pts':'–'],['Meilleur mot',best?best.m+' ('+best.p+')':'–']]));
   });
-  z.append(el('h2','Partie en cours'),el('p','Top : '+maxi+' pts en '+tours.length+' tour'+(tours.length>1?'s':'')),
-    tableau(['Joueur','Pts','% top','Tops','Moy.','Meilleur mot'],bilan),
-    el('h3','Tour par tour'),tableau(['Tour',...noms],lignes.map((l,k)=>[tours[k].n,...l.map(c=>c?(c.m||'passé')+' '+c.p:'–')])));
+  z.append(el('h3','Tour par tour'));
+  tours.forEach((t,k)=>{
+    const d=el('div',null,'fiche2'), top=t.top?.pts||0;
+    d.append(el('b','Tour '+t.n+' · top '+(t.top?t.top.mot+' '+top:'–')));
+    noms.forEach((nom,j)=>{const c=coups[k][j];if(!c) return;
+      const r=el('div',null,'rangee '+couleur(c.p,top));r.append(el('span',nom),el('span',c.m||'passé'),el('strong',c.p+' pts'));d.append(r)});
+    z.append(d);
+  });
 }
+function fiche2(titre,grand,sous,teinte,infos){
+  const d=el('div',null,'fiche2 '+teinte), g=el('div',null,'tuiles2');
+  d.append(el('b',titre),el('p',grand,'grand'),el('p',sous));
+  for(const [a,b] of infos){const x=el('div',a);x.append(el('strong',String(b)));g.append(x)}
+  d.append(g);return d;
+}
+afficher=async function(){
+  await chargerJoueurs();
+  const z=$('fiche'), parties=Object.values(joueurs[$('joueur').value]||{});z.innerHTML='';
+  if(!parties.length){z.textContent='Pas encore de statistiques.';return}
+  const somme=c=>parties.reduce((s,p)=>s+(+p[c]||0),0), best=parties.reduce((a,b)=>(b.motPts||0)>(a.motPts||0)?b:a);
+  z.append(fiche2($('joueur').selectedOptions[0].textContent,pct(somme('total'),somme('top'))+' du top','sur '+parties.length+' partie'+(parties.length>1?'s':''),couleur(somme('total'),somme('top')),
+    [['Meilleur score',Math.max(...parties.map(p=>p.total))],['Points par coup',somme('coups')?Math.round(somme('total')/somme('coups')):'–'],['Tops trouvés',somme('tops')],
+     ['Scrabbles',somme('scrabbles')],['Parties terminées',parties.filter(p=>p.fini).length],['Meilleur coup',best.mot?best.mot+' ('+best.motPts+')':'–']]));
+};
 $('voir-stats').addEventListener('click',async()=>{statsPartie();await classement();statsPartie()});
 // joueurs d'une partie : mémorisés, puis rafraîchis depuis la base
 function avec(n,monTotal){
@@ -1163,7 +1206,7 @@ function demarrer(){
   if(!modeDe(graine)&&!fini){
     pret=false;
     const [,m,d]=location.hash.slice(1).split('-');
-    return m&&['0','120','180'].includes(d)?rejoindre(m=='e'?'entrainement':'officiel',d):configurer(false);
+    return m&&/^\d+$/.test(d)?rejoindre(m=='e'?'entrainement':'officiel',d):configurer(false);
   }
   const t=localStorage.getItem('septjetons-duree-'+graine);
   if(coup==1&&t!==null) $('duree').value=t;
