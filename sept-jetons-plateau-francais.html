@@ -166,6 +166,7 @@ header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!import
 .hboutons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 .hist .hboutons button{margin:0;padding:10px;border:0;border-radius:10px;background:#eef3f2;color:var(--encre);font-weight:700}
 .hist .hboutons button:first-child{background:var(--jeton)}.hist .hboutons button:last-child{color:#a3342a}
+#msg:empty{display:none}
 </style>
 </head>
 <body>
@@ -395,7 +396,7 @@ function dessiner(){
     b.className='j'+(sel===i?' sel':'');
     b.innerHTML=l+'<small>'+L[l][1]+'</small>';
     if(pose.some(p=>p.i===i)) b.style.visibility='hidden';
-    b.onclick=()=>{sel=i;dessiner()};
+    b.onclick=()=>{sel=sel===i?null:i;dessiner()};
     b.dataset.i=i;b.style.touchAction='none';
     $('chevalet').append(b);
   });
@@ -906,6 +907,7 @@ function pastille(){
 }
 dessiner=function(){
   dessinerBase();
+  if(!attente) $('msg').textContent='';
   queueMicrotask(pastille);
   const train=modeDe(graine)=='entrainement';
   $('essai').hidden=!train;$('retour').hidden=!apercu;
@@ -919,9 +921,7 @@ dessiner=function(){
       b.className='c '+x+(vu[k]?' vu':l?' j':'');
       if(l) b.textContent=l; else b.innerHTML=NOM[x]||'';
     }
-  }else if(pose.length&&pret){
-    const e=evaluer();
-    $('msg').textContent=e.err?e.err:train?(e.faux?e.texte:e.texte+' : '+e.pts+' pts'):'Votre coup : '+(e.faux?e.brut:e.pts)+' pts';
+
   }
 };
 function voirMot(n,mot,pos){apercu={n,mot,pos};fermer();dessiner();$('plateau').scrollIntoView({block:'center',behavior:'smooth'})}
@@ -937,31 +937,17 @@ toucher=function(r,c){
 };
 
 const net=q=>q.trim().toUpperCase().normalize('NFD').replace(/[^A-Z]/g,'');
-async function definir(m,zone){
-  zone.textContent=m+' : valide. Recherche de la définition…';
-  try{
-    const api='https://fr.wiktionary.org/w/api.php?format=json&origin=*&';
-    const o=await (await fetch(api+'action=opensearch&limit=10&search='+m.toLowerCase())).json();
-    const titre=o[1].find(t=>net(t)==m&&t==t.toLowerCase());
-    const p=await (await fetch(api+'action=parse&prop=text&page='+encodeURIComponent(titre))).json();
-    const li=new DOMParser().parseFromString(p.parse.text['*'],'text/html').querySelector('ol').children;
-    zone.textContent=titre+' (Wiktionnaire)';
-    for(const x of [...li].slice(0,3)){x.querySelectorAll('ul,ol,dl,sup,style').forEach(e=>e.remove());zone.append(el('small','• '+x.textContent.trim()))}
-  }catch(e){zone.textContent=m+' : valide, définition introuvable.'}
-}
-let minuteur;
-function chercherMot(q,zone,avant){
-  clearTimeout(minuteur);const m=net(q);
-  zone.style.whiteSpace='pre-line';
-  zone.textContent=!m?'':DICO.has(m)?m+' : valide':m+' : absent du dictionnaire';
-  if(DICO.has(m)) minuteur=setTimeout(async()=>{await definir(m,zone);if(avant)zone.prepend(avant)},600);
+function chercherMot(q,zone){
+  const m=net(q), ok=DICO.has(m);
+  zone.textContent=!m?'':ok?'✅ Valide':'❌ Non valide';
+  zone.style.cssText='font-weight:800;text-align:center';
 }
 $('mot-essai').oninput=e=>chercherMot(e.target.value,$('rep-essai'));
 function motsDuTour(n){
   const tous=calculer(n), champ=el('input'), rep=el('p'), liste=el('div');
   champ.placeholder='Vérifier un mot';
   const remplir=q=>{liste.innerHTML='';for(const k of tous.filter(k=>k.mot.startsWith(q))){const b=bouton(k.mot+' ('+k.pos+') '+k.pts+' pts',()=>voirMot(n,k.mot,k.pos));b.style.width='100%';liste.append(b)}};
-  champ.oninput=()=>{const q=net(champ.value);remplir(q);chercherMot(champ.value,rep,!q?'':tous.some(k=>k.mot==q)?'Jouable à ce tour. ':'Non jouable à ce tour. ')};
+  champ.oninput=()=>{const q=net(champ.value);remplir(q);chercherMot(champ.value,rep)};
   remplir('');
   const croix=bouton('✕ Fermer',fermer);croix.className='croix';
   liste.style.cssText='max-height:45vh;overflow:auto';
@@ -1102,7 +1088,7 @@ function configurer(nouvelle){
   const maj=()=>{
     aide.textContent=c.mode=='officiel'
       ?'Comme en compétition : aucune aide. Les points de votre coup s’affichent sans dire si le mot est valide.'
-      :'Pour progresser : une barre permet de vérifier si un mot existe et de lire sa définition. La pastille devient rouge si le coup n’est pas valide.';
+      :'Pour progresser : une barre permet de vérifier si un mot existe. La pastille devient rouge si le coup n’est pas valide.';
     libre.hidden=c.duree!='libre';
   };
   modes.onclick=temps.onclick=maj;maj();
@@ -1148,7 +1134,6 @@ function horaire(n){
 }
 $('accueil').hidden=!accueil;
 $('a-nouvelle').onclick=()=>configurer(true);
-if(accueil){$('a-stats').append($('joueur'),$('fiche'));$('a-nouvelle').after($('installer'));$('joueur').onchange=()=>afficher();setTimeout(()=>afficher());$('a-histo').append($('historique'));historique()}
 $('maison').onclick=()=>{location.hash=''};
 const couleur=(p,top)=>!top?'':p>=.8*top?'vert':p>=.5*top?'orange':'rouge';
 const topSur=k=>tours.slice(0,k).reduce((s,t)=>s+(t.top?.pts||0),0);
@@ -1250,30 +1235,55 @@ function avec(n,monTotal){
   }).catch(()=>{});
   return z;
 }
-function exporter(nom,lignes){
-  const cellule=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t)) t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
-  const a=el('a');
-  a.href=URL.createObjectURL(new Blob(['\ufeff'+lignes.map(l=>l.map(cellule).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  a.download=nom+'.csv';document.body.append(a);a.click();a.remove();
+// dessine un tableau de statistiques en image, puis l'affiche
+function imageStats(nom,titre,tuiles,colonnes,lignes){
+  const W=Math.max(900,colonnes.reduce((s,c)=>s+c[1],0)+60), H=290+44*(lignes.length+1);
+  const cv=el('canvas'), x=cv.getContext('2d');cv.width=W;cv.height=H;
+  const ecrire=(t,a,b,police,teinte,max,align='center')=>{x.font=police+' system-ui,sans-serif';x.fillStyle=teinte;x.textAlign=align;x.fillText(String(t),a,b,max)};
+  x.fillStyle='#173f4a';x.fillRect(0,0,W,H);
+  ecrire('Sept Jetons',30,48,'bold 24px','#ffd45c',W-60,'left');
+  ecrire(titre,30,92,'bold 34px','#fff',W-60,'left');
+  const l=(W-60)/tuiles.length;
+  tuiles.forEach(([a,b],k)=>{
+    x.fillStyle='#f3f6f5';x.fillRect(30+k*l+4,118,l-8,100);
+    ecrire(b,30+k*l+l/2,172,'bold 36px','#14262c',l-20);ecrire(a,30+k*l+l/2,202,'18px','#456',l-20);
+  });
+  const echelle=(W-60)/colonnes.reduce((s,c)=>s+c[1],0);
+  [colonnes.map(c=>c[0]),...lignes].forEach((r,n)=>{
+    const y=240+n*44;
+    x.fillStyle=n==0?'#0c252d':n%2?'#fff':'#e4ecea';x.fillRect(30,y,W-60,44);
+    let a=30;
+    r.forEach((v,k)=>{const w=colonnes[k][1]*echelle;ecrire(v,a+w/2,y+29,n?'19px':'bold 18px',n?'#14262c':'#ffd45c',w-10);a+=w});
+  });
+  cv.toBlob(blob=>{
+    const url=URL.createObjectURL(blob), img=el('img'), fichier=new File([blob],nom+'.png',{type:'image/png'});
+    img.src=url;img.alt=titre;img.style.cssText='width:100%;border-radius:8px';
+    const garder=bouton('⬇ Enregistrer l’image',()=>{const a=el('a');a.href=url;a.download=fichier.name;document.body.append(a);a.click();a.remove()});
+    const d=boite(titre,img,garder,bouton('Fermer',fermer));
+    if(navigator.canShare?.({files:[fichier]})) garder.after(bouton('📤 Partager',()=>navigator.share({files:[fichier],title:'Sept Jetons'}).catch(()=>{})));
+  },'image/png');
 }
 const lirePartie=n=>{try{return JSON.parse(localStorage.getItem('septjetons-'+n))}catch(e){return null}};
-const detail=liste=>liste.map(t=>[t.n,t.moi?.mot||'passé',t.moi?.pts||0,t.top?.mot||'',t.top?.pts||0]);
+const jourFr=j=>j?j.split('-').reverse().join('/'):'?';
 function exporterPartie(n){
-  const d=n===graine?{tours}:lirePartie(n), autres=n===graine?amis:[];
+  const d=lirePartie(n)||(n===graine?{tours,total}:null), autres=n===graine?amis:[];
   if(!d||!d.tours.length) return;
-  exporter('sept-jetons-partie-'+n,[['Tour','Mon mot','Mes points','Top','Points du top',...autres.flatMap(a=>['Mot de '+a.nom,'Points de '+a.nom])],
-    ...detail(d.tours).map((l,k)=>[...l,...autres.flatMap(a=>[a.tours?.[k]?.m||'',a.tours?.[k]?.p??''])])]);
+  const top=d.tours.reduce((s,t)=>s+(t.top?.pts||0),0), mot=(m,p)=>m?m+' '+p:'passé';
+  imageStats('sept-jetons-partie-'+n,'Partie du '+jourFr(d.jour||new Date().toISOString().slice(0,10)),
+    [['Mon score',d.total],['Total du top',top],['Du top',pct(d.total,top)],...autres.map(a=>[a.nom,a.total])],
+    [['Tour',70],['Mon mot',260],['Top',260],...autres.map(a=>[a.nom,240])],
+    d.tours.map((t,k)=>[t.n,mot(t.moi?.mot,t.moi?.pts),t.top?mot(t.top.mot,t.top.pts):'–',...autres.map(a=>a.tours?.[k]?mot(a.tours[k].m,a.tours[k].p):'–')]));
 }
 function exporterTout(){
-  const lignes=[['Partie','Date','Mode','Total','Total du top','% du top','Avec','Tour','Mon mot','Mes points','Top','Points du top']];
-  for(const k of Object.keys(localStorage)){
-    const n=+(k.match(/^septjetons-(\d+)$/)||[])[1], d=n&&lirePartie(n);
-    if(!d||!d.tours?.length) continue;
-    let noms='';try{noms=JSON.parse(localStorage.getItem('septjetons-avec-'+n)).map(a=>a.nom+' ('+a.total+')').join(', ')}catch(e){}
-    const tete=[n,d.jour||'',modeDe(n)||'officiel',d.total,d.bilanJ.top,pct(d.total,d.bilanJ.top),noms];
-    for(const l of detail(d.tours)) lignes.push([...tete,...l]);
-  }
-  exporter('sept-jetons-historique',lignes);
+  const parties=Object.keys(localStorage).map(k=>+(k.match(/^septjetons-(\d+)$/)||[])[1]).filter(n=>n).map(n=>({n,...lirePartie(n)}))
+    .filter(p=>p.coup>1).sort((a,b)=>(b.jour||'').localeCompare(a.jour||''));
+  if(!parties.length) return;
+  const somme=f=>parties.reduce((s,p)=>s+f(p),0), total=somme(p=>p.total), top=somme(p=>p.bilanJ.top);
+  const noms=n=>{try{return JSON.parse(localStorage.getItem('septjetons-avec-'+n)).map(a=>a.nom+' '+a.total).join(', ')||'Solo'}catch(e){return 'Solo'}};
+  imageStats('sept-jetons-historique',parties.length>100?'Mon historique (100 dernières parties)':'Mon historique',
+    [['Parties',parties.length],['Points',total],['Du top',pct(total,top)],['Meilleur score',Math.max(...parties.map(p=>p.total))]],
+    [['Date',150],['Mode',160],['Coups',90],['Score',100],['% top',100],['Avec',300]],
+    parties.slice(0,100).map(p=>[jourFr(p.jour),modeDe(p.n)=='entrainement'?'Entraînement':'Officiel',p.coup-1,p.total,pct(p.total,p.bilanJ.top),noms(p.n)]));
 }
 const statsSansExport=statsPartie;
 statsPartie=function(){
@@ -1283,6 +1293,7 @@ statsPartie=function(){
 if(accueil) $('a-histo').append(bouton('⬇ Exporter tout l’historique',exporterTout));
 function demarrer(){
   if(accueil){pret=false;return}
+  dessiner(); // affiche d'emblée la vérification de mot en entraînement
   if(!modeDe(graine)&&!fini){
     pret=false;
     const [,m,d]=location.hash.slice(1).split('-');
@@ -1291,6 +1302,12 @@ function demarrer(){
   const t=localStorage.getItem('septjetons-duree-'+graine);
   if(coup==1&&t!==null) $('duree').value=t;
   verifierAmis();
+}
+// en dernier : tout ce dont l'accueil a besoin est défini
+if(accueil){
+  $('a-stats').append($('joueur'),$('fiche'));$('a-nouvelle').after($('installer'));
+  $('a-histo').querySelector('h2').after($('historique'));
+  $('joueur').onchange=()=>afficher();historique();afficher();
 }
 </script>
 </body>
