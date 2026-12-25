@@ -174,6 +174,8 @@ body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!i
 #essais .garder{width:100%;background:#5aa9d6;color:#fff}
 .essai{display:flex;gap:6px;margin-top:6px}.essai button:first-child{flex:1;display:flex;justify-content:space-between}
 .essai.choisi button:first-child{background:var(--jeton)}
+#plateau .c.vise{position:relative;z-index:20;transform:scale(2.3);overflow:visible;box-shadow:0 0 0 1px #fff,0 4px 10px #000a}
+#plateau .c.vise::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;border-radius:4px;background:#ffd45c;color:#14262c;font:800 17px system-ui}
 </style>
 </head>
 <body>
@@ -706,8 +708,9 @@ document.addEventListener('pointermove',e=>{
     g.b.style.opacity=.3;
   }
   g.ombre.style.left=e.clientX-23+'px';
-  g.ombre.style.top=e.clientY-65+'px';
+  g.ombre.style.top=e.clientY-80+'px';
   apercuChevalet(g,e);
+  viser(g,e);
 });
 // pendant le glissement, les lettres s'écartent pour montrer la future place
 function apercuChevalet(g,e){
@@ -723,14 +726,23 @@ function apercuChevalet(g,e){
   const moi=trou||lettres.find(b=>+b.dataset.i===g.i);
   if(moi) moi.style.order=place;
 }
+// la case visée grossit et montre déjà la lettre, au-dessus du doigt
+function viser(g,e){
+  document.querySelector('.vise')?.classList.remove('vise');
+  const b=pret&&!fini&&document.elementFromPoint(e.clientX,e.clientY-55)?.closest('#plateau [data-r]');
+  const occupant=b&&lire(+b.dataset.r,+b.dataset.c), ok=b&&(!occupant||occupant===g.p);
+  if(ok){b.dataset.l=g.ombre.textContent;b.classList.add('vise')}
+  g.ombre.style.visibility=ok?'hidden':'visible';
+}
 function lacher(e){
   const g=glisse;
   if(!g||e.pointerId!==g.id) return;
   glisse=null;
+  document.querySelector('.vise')?.classList.remove('vise');
   if(!g.ombre) return;
   g.ombre.remove();
   ignorer=true;setTimeout(()=>ignorer=false,50);
-  const cible=e.type=='pointerup'&&document.elementFromPoint(e.clientX,e.clientY-40)?.closest('[data-r]');
+  const cible=e.type=='pointerup'&&document.elementFromPoint(e.clientX,e.clientY-55)?.closest('[data-r]');
   const zone=$('chevalet').getBoundingClientRect();
   // le doigt est sur le chevalet : on range la lettre à cet endroit
   if(pret&&!fini&&e.type=='pointerup'&&e.clientY>zone.top+22&&e.clientY<zone.bottom+30){
