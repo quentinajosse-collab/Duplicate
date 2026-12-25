@@ -925,7 +925,12 @@ dessiner=function(){
 
   }
 };
-function voirMot(n,mot,pos){apercu={n,mot,pos};fermer();dessiner();$('plateau').scrollIntoView({block:'center',behavior:'smooth'})}
+function voirMot(n,mot,pos){
+  // un second clic sur le même mot rend le plateau normal
+  const deja=apercu&&apercu.n==n&&apercu.mot==mot&&apercu.pos==pos;
+  apercu=deja?null:{n,mot,pos};fermer();dessiner();
+  if(!deja) $('plateau').scrollIntoView({block:'center',behavior:'smooth'});
+}
 $('retour').onclick=()=>{apercu=null;dessiner()};
 const toucherBase=toucher;
 toucher=function(r,c){
