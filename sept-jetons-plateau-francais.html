@@ -176,6 +176,10 @@ body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!i
 .essai.choisi button:first-child{background:var(--jeton)}
 #plateau .c.vise{position:relative;z-index:20;transform:scale(2.3);overflow:visible;box-shadow:0 0 0 1px #fff,0 4px 10px #000a}
 #plateau .c.vise::after{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;border-radius:4px;background:#ffd45c;color:#14262c;font:800 17px system-ui}
+#compo{margin:8px 0;display:flex;flex-wrap:wrap;gap:6px}#compo:empty{display:none}#compo p{width:100%;margin:0;text-align:center;font-size:13px}
+#compo button{flex:1;border:0;border-radius:10px;padding:10px;font-weight:700;background:#e4ecea;color:var(--encre)}
+.mot-compo{width:100%;display:flex;justify-content:center;gap:4px}.mot-compo:empty{display:none}#compo .mot-compo button{flex:0 0 36px;padding:6px 0;background:var(--jeton);font-size:19px}
+#chevalet .pris{opacity:.45;outline:3px solid #5aa9d6}
 </style>
 </head>
 <body>
@@ -196,6 +200,7 @@ body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!i
 <div id="sablier" hidden><b></b><button id="son" type="button"></button><i></i></div>
 <div id="plateau"></div>
 <div id="chevalet"></div>
+<div id="compo"></div>
 <div id="essais" hidden></div>
 <div class="actions">
   <button id="annuler">Reprendre</button>
@@ -933,6 +938,7 @@ function pastille(){
 }
 dessiner=function(){
   dessinerBase();
+  queueMicrotask(afficherCompo);
   queueMicrotask(afficherEssais);
   if(!attente) $('msg').textContent='';
   queueMicrotask(pastille);
@@ -1386,6 +1392,55 @@ function afficherEssais(){
     z.append(ligne);
   });
 }
+// composer un mot au chevalet, puis toucher sa case de départ
+let compo=null;
+function poserCompo(){
+  pose=[];sel=null;
+  const d=compo.dep;
+  if(d){
+    let {r,c}=d;
+    for(const l of compo.liste){
+      while(r<15&&c<15&&grille[r][c]) compo.h?c++:r++;
+      if(r>14||c>14){pose=[];compo.dep=null;alert('Le mot dépasse du plateau : choisissez une autre case.');break}
+      pose.push({r,c,...l});compo.h?c++:r++;
+    }
+  }
+  dessiner();
+}
+function choisirLettre(i){
+  const k=compo.liste.findIndex(x=>x.i===i);
+  if(k>=0){compo.liste.splice(k,1);return poserCompo()}
+  const ajouter=(l,v)=>{compo.liste.push({i,l,v});poserCompo()};
+  // même valeur qu'une lettre posée à la main
+  if(tirage[i]!='?'){const g=[pose,sel];pose=[];sel=i;let v;for(let r=0;r<15&&v===undefined;r++)for(let c=0;c<15;c++)if(!grille[r][c]){toucherBase(r,c);v=pose[0]?.v;break}[pose,sel]=g;return ajouter(tirage[i],v)}
+  const g=el('div',null,'alpha');
+  for(const l of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') g.append(bouton(l,()=>{fermer();ajouter(l,0)}));
+  boite('Choisissez la lettre du joker',g,bouton('Annuler',fermer));
+}
+function afficherCompo(){
+  const z=$('compo');z.innerHTML='';
+  if(compo&&compo.tour!==tours.length) compo=null;
+  if(accueil||fini||!pret) return;
+  if(!compo){z.append(bouton('🔤 Composer un mot',()=>{compo={tour:tours.length,liste:[],h:true,dep:null};pose=[];sel=null;dessiner()}));return}
+  for(const b of $('chevalet').querySelectorAll('[data-i]')) b.classList.toggle('pris',compo.liste.some(x=>x.i===+b.dataset.i));
+  const mot=el('div',null,'mot-compo');
+  for(const x of compo.liste) mot.append(bouton(x.l,()=>choisirLettre(x.i)));
+  z.append(el('p',!compo.liste.length?'Touchez les lettres du chevalet dans l’ordre.':compo.dep?'Touchez une autre case pour déplacer le mot.':'Touchez la case de départ sur le plateau.'),mot,
+    bouton(compo.h?'➡ Horizontal':'⬇ Vertical',()=>{compo.h=!compo.h;poserCompo()}),
+    bouton('✕ Quitter',()=>{compo=null;pose=[];sel=null;dessiner()}));
+}
+$('chevalet').addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]');
+  if(!compo||!b||!pret||ignorer) return;
+  e.stopPropagation();choisirLettre(+b.dataset.i);
+},true);
+$('annuler').addEventListener('click',()=>{if(compo){compo.liste=[];compo.dep=null;dessiner()}});
+const toucherSansCompo=toucher;
+toucher=function(r,c){
+  // l'ancienne méthode reste active tant qu'aucun mot n'est composé
+  if(!compo||!compo.liste.length||sel!==null||apercu||!pret) return toucherSansCompo(r,c);
+  compo.dep={r,c};poserCompo();
+};
 function demarrer(){
   if(accueil){pret=false;return}
   dessiner(); // affiche d'emblée la vérification de mot en entraînement
