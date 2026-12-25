@@ -167,6 +167,7 @@ header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!import
 .hist .hboutons button{margin:0;padding:10px;border:0;border-radius:10px;background:#eef3f2;color:var(--encre);font-weight:700}
 .hist .hboutons button:first-child{background:var(--jeton)}.hist .hboutons button:last-child{color:#a3342a}
 #msg:empty{display:none}
+.hist small{position:static;display:block;line-height:1.3}
 </style>
 </head>
 <body>
@@ -1013,8 +1014,8 @@ historique=function(){
   for(const p of parties){
     const top=p.bilanJ.top, date=p.jour?new Date(p.jour+'T12:00'):null, fmt=o=>date?date.toLocaleDateString('fr-FR',o):'?';
     const bloc=el('article',null,'hist '+couleur(p.total,top)), tete=el('div',null,'htete');
-    const cal=el('div',null,'cal');cal.append(el('small',fmt({weekday:'short'})),el('b',fmt({day:'numeric'})),el('small',fmt({month:'short',year:'2-digit'})));
-    const score=el('div',null,'score');score.append(el('b',p.total+' pts'),el('small','sur '+top+' au top'));
+    const cal=el('div',null,'cal');cal.append(el('small',fmt({weekday:'short'})),el('b',fmt({day:'numeric'})),el('small',fmt({month:'short'})),el('small',fmt({year:'numeric'})));
+    const score=el('div',null,'score');score.append(el('b',p.total+' pts'),el('small','sur '+top+' au top'),el('small',date?fmt({day:'numeric',month:'long',year:'numeric'}):'Date inconnue'));
     tete.append(cal,score,el('span',pct(p.total,top),'taux'));
     const jauge=el('div',null,'jauge'), barre=el('i');barre.style.width=Math.min(100,100*p.total/(top||1))+'%';jauge.append(barre);
     const puces=el('div',null,'puces'), c=p.coup-1;
@@ -1217,7 +1218,7 @@ afficher=async function(){
   z.append(el('h3','Ses parties'));
   for(const p of [...parties].sort((a,b)=>b.date.localeCompare(a.date))){
     const r=el('div',null,'rangee '+couleur(p.total,p.top));
-    r.append(el('span',p.date.split('-').reverse().join('/')),el('span',p.coups+' coups'+(p.fini?'':' · en cours')),el('strong',p.total+' pts · '+pct(p.total,p.top)));z.append(r);
+    r.append(el('span',new Date(p.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})),el('span',p.coups+' coup'+(p.coups>1?'s':'')+(p.fini?'':' · en cours')),el('strong',p.total+' pts · '+pct(p.total,p.top)));z.append(r);
   }
 };
 $('voir-stats').addEventListener('click',async()=>{statsPartie();await classement();statsPartie()});
