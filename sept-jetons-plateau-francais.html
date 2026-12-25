@@ -129,7 +129,7 @@ body.attente #chevalet,body.attente .actions{visibility:hidden}
 #a-nouvelle{width:100%;padding:16px;border:0;border-radius:14px;background:var(--jeton);color:var(--encre);font-size:19px;font-weight:800;margin-bottom:14px}
 #accueil .carte{color:var(--encre);margin-bottom:12px}
 .avec{font-weight:700;color:#173f4a}.avec:empty{display:none}
-header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!important}
+body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!important}
 #accueil #installer{width:100%;padding:10px;margin-bottom:12px;border-radius:12px}#accueil #installer[hidden]{display:none}
 #joueur{width:100%;padding:10px;border-radius:8px;margin-bottom:8px;font-size:16px}
 .fiche2{background:#fff;color:var(--encre);border-radius:12px;border-left:8px solid #9bb;padding:10px;margin:8px 0;box-shadow:0 2px 6px #0002}
@@ -168,6 +168,7 @@ header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!import
 .hist .hboutons button:first-child{background:var(--jeton)}.hist .hboutons button:last-child{color:#a3342a}
 #msg:empty{display:none}
 .hist small{position:static;display:block;line-height:1.3}
+.tour header{flex-wrap:wrap}.tour header button{order:9;flex-basis:100%;padding:8px;border-radius:8px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -290,7 +291,7 @@ function feuille(){
   for(const t of [...tours].reverse()){
     const trouve=t.top&&t.moi&&t.moi.pts>=t.top.pts;
     const bloc=el('div',null,'tour'+(trouve?' trouve':'')), tete=el('header');
-    tete.append(el('span','Tour '+t.n),tuiles(t.tirage),bouton('Mots',()=>motsDuTour(t.n)),el('strong','Total '+t.cumul));
+    tete.append(el('span','Tour '+t.n),tuiles(t.tirage),bouton('Voir les mots valides',()=>motsDuTour(t.n)),el('strong','Total '+t.cumul));
     bloc.append(tete);
     const rang=(qui,m,defaut,classe)=>{
       const d=el('div',null,'rang'+(classe?' '+classe:'')), mot=el('span',m?m.mot:defaut,'mot');
@@ -570,6 +571,7 @@ function afficherAmis(){
       if(!t) continue;
       const d=el('div',null,'rang ami'), mot=el('span',t.m||'Passé','mot');
       mot.append(el('small','Total '+t.c));
+      if(t.m){mot.style.cursor='pointer';mot.onclick=()=>voirAmi(+bloc.dataset.n,t)}
       d.append(el('span',a.nom,'qui'),mot,el('span',t.p+' pts','pts'));
       bloc.insertBefore(d,bloc.querySelector('.part'));
     }
@@ -925,6 +927,11 @@ dessiner=function(){
 
   }
 };
+function voirAmi(n,t){
+  const m=t.m.split(',')[0], coups=calculer(n);
+  const k=coups.find(k=>k.mot==m&&k.pts==t.p)||coups.find(k=>k.mot==m);
+  if(k) voirMot(n,k.mot,k.pos); else alert(t.m+' : coup non valide, impossible de le placer sur le plateau.');
+}
 function voirMot(n,mot,pos){
   // un second clic sur le même mot rend le plateau normal
   const deja=apercu&&apercu.n==n&&apercu.mot==mot&&apercu.pos==pos;
