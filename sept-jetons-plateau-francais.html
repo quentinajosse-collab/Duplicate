@@ -1324,6 +1324,13 @@ statsPartie=function(){
   if(tours.length) $('en-cours').append(bouton('⬇ Exporter cette partie',()=>exporterPartie(graine)));
 };
 if(accueil) $('a-histo').append(bouton('⬇ Exporter tout l’historique',exporterTout));
+const passerSansDemander=$('passer').onclick;
+$('passer').onclick=e=>{
+  if(!pret||fini) return;
+  const d=boite('Passer ce tour ?',el('p','Vous marquerez 0 point et le mot top sera posé.'));
+  const oui=bouton('Oui, passer',()=>{fermer();passerSansDemander.call($('passer'),e)});
+  oui.className='lancer';d.append(oui,bouton('Annuler',fermer));
+};
 function demarrer(){
   if(accueil){pret=false;return}
   dessiner(); // affiche d'emblée la vérification de mot en entraînement
