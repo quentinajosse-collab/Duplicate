@@ -170,6 +170,10 @@ body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!i
 .hist small{position:static;display:block;line-height:1.3}
 .tour header{flex-wrap:wrap}.tour header button{order:9;flex-basis:100%;padding:8px;border-radius:8px;margin-top:4px}
 #sablier.calme{display:flex;justify-content:flex-end;background:none;position:static;padding:0}#sablier.calme b,#sablier.calme i{display:none}#sablier.calme[hidden]{display:none}
+#essais{margin:8px 0}#essais[hidden]{display:none}#essais button{border:0;border-radius:10px;padding:10px;font-weight:700;background:#e4ecea;color:var(--encre)}
+#essais .garder{width:100%;background:#5aa9d6;color:#fff}
+.essai{display:flex;gap:6px;margin-top:6px}.essai button:first-child{flex:1;display:flex;justify-content:space-between}
+.essai.choisi button:first-child{background:var(--jeton)}
 </style>
 </head>
 <body>
@@ -190,6 +194,7 @@ body>header,#info,#nouvelle,#chrono,#voir-histo,.barre #installer{display:none!i
 <div id="sablier" hidden><b></b><button id="son" type="button"></button><i></i></div>
 <div id="plateau"></div>
 <div id="chevalet"></div>
+<div id="essais" hidden></div>
 <div class="actions">
   <button id="annuler">Reprendre</button>
   <button id="passer">Passer</button>
@@ -916,6 +921,7 @@ function pastille(){
 }
 dessiner=function(){
   dessinerBase();
+  queueMicrotask(afficherEssais);
   if(!attente) $('msg').textContent='';
   queueMicrotask(pastille);
   const train=modeDe(graine)=='entrainement';
@@ -1014,7 +1020,7 @@ function supprimer(n){
   if(!confirm('Supprimer cette partie de l’historique ?')) return;
   const tout=local();for(const k in tout) delete tout[k][n];
   localStorage.setItem('septjetons-stats',JSON.stringify(tout));
-  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-','avec-']) localStorage.removeItem('septjetons-'+x+n);
+  localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-','avec-','essais-']) localStorage.removeItem('septjetons-'+x+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
   if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
@@ -1135,7 +1141,7 @@ function configurer(nouvelle){
 $('nouvelle').onclick=()=>{$('fin').close();configurer(true)};
 $('recommencer').onclick=()=>{
   if(!confirm('Recommencer cette partie depuis le début ? Ta progression sera effacée.')) return;
-  localStorage.removeItem('septjetons-'+graine);for(const x of ['mode-','debut-','temps-']) localStorage.removeItem('septjetons-'+x+graine);
+  localStorage.removeItem('septjetons-'+graine);for(const x of ['mode-','debut-','temps-','essais-']) localStorage.removeItem('septjetons-'+x+graine);
   location.hash=graine;location.reload();
 };
 // heure de début et temps réellement joué
@@ -1334,6 +1340,40 @@ $('passer').onclick=e=>{
   const oui=bouton('Oui, passer',()=>{fermer();passerSansDemander.call($('passer'),e)});
   oui.className='lancer';d.append(oui,bouton('Annuler',fermer));
 };
+// coups mis de côté pendant le tour, pour les comparer avant de valider
+function lireEssais(){
+  try{const e=JSON.parse(localStorage.getItem('septjetons-essais-'+graine));if(e&&e.tour==tours.length) return e.liste}catch(x){}
+  return [];
+}
+const ecrireEssais=liste=>{localStorage.setItem('septjetons-essais-'+graine,JSON.stringify({tour:tours.length,liste}));afficherEssais()};
+const signature=p=>p.map(x=>x.r+','+x.c+x.l+(x.v||0)).sort().join(' ');
+function decrire(){
+  const e=evaluer(), pts=e.faux||e.err?e.brut:e.pts;
+  if(pts===undefined) return null;
+  const {r,c}=pose[0];
+  const h=pose.length>1?pose.every(p=>p.r==r):!!(lire(r,c-1)||lire(r,c+1));
+  let y=r,x=c;while(lire(h?y:y-1,h?x-1:x)){if(h)x--;else y--}
+  const L='ABCDEFGHIJKLMNO'[y], texte=mot(r,c,h?0:1,h?1:0).texte;
+  return {texte,pts,pos:h?L+(x+1):(x+1)+L,invalide:!!(e.faux||e.err),pose:pose.map(p=>({...p}))};
+}
+function afficherEssais(){
+  const z=$('essais'), liste=lireEssais();z.innerHTML='';
+  z.hidden=accueil||fini||!pret||(!pose.length&&!liste.length);
+  if(z.hidden) return;
+  const ici=signature(pose);
+  if(pose.length&&!liste.some(k=>signature(k.pose)==ici)){
+    const garder=bouton('💾 Garder ce coup',()=>{const k=decrire();if(k) ecrireEssais([...lireEssais(),k]);else alert('Formez d’abord un mot aligné et sans trou.')});
+    garder.className='garder';z.append(garder);
+  }
+  const rouge=modeDe(graine)=='entrainement';
+  liste.forEach((k,n)=>{
+    const ligne=el('div',null,'essai'+(signature(k.pose)==ici?' choisi':''));
+    const voir=bouton('',()=>{apercu=null;sel=null;pose=signature(pose)==signature(k.pose)?[]:k.pose.map(p=>({...p}));dessiner()});
+    voir.append(el('span',k.texte+' ('+k.pos+')'+(rouge&&k.invalide?' ✗':'')),el('strong',k.pts+' pts'));
+    ligne.append(voir,bouton('✕',()=>ecrireEssais(lireEssais().filter((_,j)=>j!==n))));
+    z.append(ligne);
+  });
+}
 function demarrer(){
   if(accueil){pret=false;return}
   dessiner(); // affiche d'emblée la vérification de mot en entraînement
