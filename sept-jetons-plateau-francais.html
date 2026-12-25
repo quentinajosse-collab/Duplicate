@@ -187,11 +187,12 @@ dialog::backdrop{background:#06151acc!important;backdrop-filter:blur(3px)}
 .boite .croix+h2{margin-top:36px}
 .avis{width:min(86vw,340px);padding:22px 18px;text-align:center;background:#fff;color:var(--encre)}
 .avis .icone{width:64px;height:64px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:32px;background:linear-gradient(#ffe391,#ffcd3c)}
-.avis h2{margin:12px 0 4px;font-size:20px}.avis p{margin:0 0 14px;color:#456}.avis input{width:100%;padding:11px;border:2px solid #e4ecea;border-radius:10px;margin-bottom:12px;font-size:16px;box-sizing:border-box}
+.avis h2{margin:12px 0 4px;font-size:20px}.avis p{margin:0 0 14px;color:#456;overflow-wrap:anywhere;user-select:text}.avis input{width:100%;padding:11px;border:2px solid #e4ecea;border-radius:10px;margin-bottom:12px;font-size:16px;box-sizing:border-box}
 .avis div:last-child{display:flex;gap:8px}.avis button{flex:1;padding:12px;border:0;border-radius:12px;background:#e4ecea;color:var(--encre);font-weight:700;font-size:15px}.avis button.principal{background:var(--jeton)}
 body.compose .actions{display:none}
 #compo .sens{width:100%;display:flex;gap:8px}#compo .sens button{padding:16px;font-size:16px;border:3px solid var(--jeton);background:transparent;color:#fff}
 #compo .sens button.actif{background:var(--jeton);color:var(--encre)}#compo button.valider{flex:2;background:#1d8a4e;color:#fff}
+dialog.avis{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90vh}
 </style>
 </head>
 <body>
@@ -1044,7 +1045,7 @@ async function partagerPartie(n){
   }catch(e){alert('Feuille de match non envoyée : seul le lien sera partagé.')}
   const texte=nom+' a fait '+d.total+' pts. Feras-tu mieux ?';
   if(navigator.share) navigator.share({title:'Sept Jetons',text:texte,url}).catch(()=>{});
-  else navigator.clipboard.writeText(texte+' '+url).then(()=>alert('Lien copié.')).catch(()=>prompt('Lien à copier',url));
+  else navigator.clipboard.writeText(texte+' '+url).then(()=>alert('Lien copié.')).catch(()=>alert('Copiez ce lien : '+url));
 }
 async function supprimer(n){
   if(!await demander('🗑','Supprimer cette partie ?','Elle disparaîtra de votre historique.','Supprimer')) return;
@@ -1118,7 +1119,7 @@ function inviter(n,suite){
     if(!valider()) return;
     const texte=$('pseudo').value+' vous invite à une partie de Sept Jetons.';
     if(navigator.share) navigator.share({title:'Sept Jetons',text:texte,url}).catch(()=>{});
-    else navigator.clipboard.writeText(url).then(()=>info.textContent='Lien copié.').catch(()=>prompt('Lien à copier',url));
+    else navigator.clipboard.writeText(url).then(()=>info.textContent='Lien copié.').catch(()=>alert('Copiez ce lien : '+url));
   });
   const go=bouton('▶ Attendre sa réponse',()=>{if(!valider()) return;localStorage.setItem('septjetons-attente-'+n,'1');suite()});
   envoi.className=go.className='lancer';
