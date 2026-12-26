@@ -206,6 +206,9 @@ summary::-webkit-details-marker{display:none}.hist summary::after{content:'▾';
 .detail{padding:2px 10px 10px}.detail .puces span{font-size:11px}.detail .hboutons button,.hist .hboutons button{padding:8px;font-size:13px}
 .sienne summary{list-style:none;cursor:pointer}.sienne .hboutons button{margin:0;border:0;border-radius:10px;background:#eef3f2;color:var(--encre);font-weight:700}
 .sienne .hboutons button:first-child{background:var(--jeton)}.sienne .puces{margin-top:6px}
+.verdict{font-weight:800;text-align:center}.verdict b,.verdict small{display:block}.verdict b{margin-top:8px}
+.hist .verdict small,.verdict small{position:static;font-weight:400;font-size:13px;text-align:left;margin-top:3px;line-height:1.35}.verdict small.source{font-size:10px;opacity:.7;text-align:right}
+.defTop{border-top:1px solid #14262c22;margin-top:10px;max-height:30vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -1008,10 +1011,51 @@ toucher=function(r,c){
 };
 
 const net=q=>q.trim().toUpperCase().normalize('NFD').replace(/[^A-Z]/g,'');
+// définitions lues dans le Wiktionnaire, gardées en mémoire le temps de la page
+// les 800 dernières définitions trouvées restent sur le téléphone (lisibles sans connexion)
+let definitions=new Map();
+try{definitions=new Map(JSON.parse(localStorage.getItem('septjetons-definitions'))||[])}catch(e){}
+function retenir(m,trouves){
+  if(!trouves.length) return; // un mot sans résultat sera recherché à nouveau
+  definitions.set(m,trouves);
+  try{localStorage.setItem('septjetons-definitions',JSON.stringify([...definitions].slice(-800)))}catch(e){}
+}
+async function lireDefinitions(m){
+  if(definitions.has(m)) return definitions.get(m);
+  const api='https://fr.wiktionary.org/w/api.php?format=json&origin=*&';
+  const o=await (await fetch(api+'action=opensearch&limit=10&search='+m.toLowerCase())).json();
+  // le dictionnaire du jeu n'a pas d'accents : on retrouve les orthographes accentuées
+  let titres=o[1].filter(t=>net(t)==m&&t==t.toLowerCase());
+  if(!titres.length) titres=[m.toLowerCase()];
+  const trouves=[];
+  for(const titre of titres.slice(0,2)){
+    const p=await (await fetch(api+'action=parse&prop=text&page='+encodeURIComponent(titre))).json();
+    if(!p.parse) continue;
+    const reperes=[...new DOMParser().parseFromString(p.parse.text['*'],'text/html').querySelectorAll('[id="Français"],ol')];
+    const depart=reperes.findIndex(e=>e.id=='Français'), liste=depart<0?null:reperes.slice(depart+1).find(e=>e.tagName=='OL');
+    if(!liste) continue;
+    const sens=[...liste.children].slice(0,3).map(li=>{li.querySelectorAll('ul,ol,dl,sup,style').forEach(e=>e.remove());return li.textContent.trim()}).filter(x=>x);
+    if(sens.length) trouves.push({titre,sens});
+  }
+  retenir(m,trouves);return trouves;
+}
+async function definir(m,zone){
+  const attente=el('small','Recherche de la définition…');zone.append(attente);
+  try{
+    const l=await lireDefinitions(m);
+    attente.remove();
+    if(!l.length) return zone.append(el('small','Définition introuvable.'));
+    for(const d of l){zone.append(el('b',d.titre));for(const x of d.sens) zone.append(el('small','• '+x))}
+    zone.append(el('small','Source : Wiktionnaire (CC BY-SA)','source'));
+  }catch(e){attente.textContent='Définition indisponible : vérifiez la connexion.'}
+}
+let minuteur;
 function chercherMot(q,zone){
+  clearTimeout(minuteur);
   const m=net(q), ok=DICO.has(m);
   zone.textContent=!m?'':ok?'✅ Valide':'❌ Non valide';
-  zone.style.cssText='font-weight:800;text-align:center';
+  zone.className='verdict';
+  if(ok) minuteur=setTimeout(()=>definir(m,zone),600);
 }
 $('mot-essai').oninput=e=>chercherMot(e.target.value,$('rep-essai'));
 function motsDuTour(n){
@@ -1030,6 +1074,7 @@ function resultat(){
   apercu=null;dessiner();pret=false;$('plateau').scrollIntoView({block:'center'});
   const d=boite('Tour '+t.n,el('p',t.moi?t.moi.mot:'Passé','grand'),el('p',moi+' pts'),
     el('p','Top : '+(t.top?t.top.mot+' ('+t.top.pos+'), '+top+' pts':'aucun')),el('p',pct(moi,top)+' du top','grand'),bouton('Continuer',fermer));
+  if(t.top){const def=el('div',null,'verdict defTop');d.append(def);definir(t.top.mot.split(',')[0],def)}
   d.onclose=async()=>{d.onclose=null;pret=true;if(fini){await classement();bilanFin()}else verifierAmis()};
 }
 let ignores=new Set();
