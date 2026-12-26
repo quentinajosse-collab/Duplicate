@@ -193,6 +193,11 @@ body.compose .actions{display:none}
 #compo .sens{width:100%;display:flex;gap:8px}#compo .sens button{padding:16px;font-size:16px;border:3px solid var(--jeton);background:transparent;color:#fff}
 #compo .sens button.actif{background:var(--jeton);color:var(--encre)}#compo button.valider{flex:2;background:#1d8a4e;color:#fff}
 dialog.avis{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90vh}
+.records{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.records div{background:linear-gradient(135deg,#173f4a,#2f7fb5);color:#fff;border-radius:12px;padding:10px;text-align:center;font-size:13px}.records b{display:block;font-size:24px;color:var(--jeton)}
+.filtre{border:0;border-radius:20px;padding:8px 14px;background:#e4ecea;color:var(--encre);font-weight:700}
+.palmares{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:14px}.palmares th button{border:0;background:#173f4a;color:#fff;border-radius:8px;padding:8px 4px;width:100%;font-weight:700}
+.palmares td{padding:9px 4px;text-align:center;background:#eef3f2}.palmares tr.vert td{background:#d8f0e2}.palmares tr.orange td{background:#fdebd0}.palmares tr.rouge td{background:#f9dcd8}
+.aide2{font-size:12px;color:#567;text-align:center;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -1175,9 +1180,18 @@ function configurer(nouvelle,propose){
 }
 $('nouvelle').onclick=()=>{$('fin').close();configurer(true)};
 $('recommencer').onclick=async()=>{
-  if(!await demander('🔄','Recommencer la partie ?','Votre progression sera effacée.','Recommencer')) return;
-  localStorage.removeItem('septjetons-'+graine);for(const x of ['mode-','debut-','temps-','essais-']) localStorage.removeItem('septjetons-'+x+graine);
-  location.hash=graine;location.reload();
+  if(!await demander('🔄','Recommencer avec d’autres lettres ?','Mêmes réglages, nouveaux tirages. La partie actuelle sera effacée.','Recommencer')) return;
+  const n=(Math.random()*1e9|0)+1, jeu=localStorage.getItem('septjetons-jeu-'+graine)||'solo';
+  localStorage.setItem('septjetons-mode-'+n,modeDe(graine)||'officiel');
+  localStorage.setItem('septjetons-duree-'+n,$('duree').value);
+  localStorage.setItem('septjetons-jeu-'+n,jeu);
+  const partir=()=>{
+    pret=false;
+    for(const x of ['','mode-','duree-','jeu-','debut-','temps-','avec-','essais-','attente-']) localStorage.removeItem('septjetons-'+x+graine);
+    location.hash=n;
+  };
+  // à deux, l'ami doit recevoir le lien de la nouvelle partie
+  if(jeu=='ami') inviter(n,partir); else partir();
 };
 // heure de début et temps réellement joué
 setInterval(()=>{
@@ -1554,6 +1568,38 @@ if(accueil){
   $('a-histo').querySelector('h2').after($('historique'));
   $('joueur').onchange=()=>afficher();historique();afficher();
 }
+// meilleures parties : records et tableau triable
+function meilleuresParties(){
+  const toutes=Object.keys(localStorage).map(k=>+(k.match(/^septjetons-(\d+)$/)||[])[1]).filter(n=>n)
+    .map(n=>({n,...lirePartie(n)})).filter(p=>p.coup>1).map(p=>({...p,taux:p.total/(p.bilanJ.top||1),j:p.jour||''}));
+  if(!toutes.length) return;
+  const carte=el('section',null,'carte'), zone=el('div');
+  let cle='total', sens=-1, finies=toutes.some(p=>p.fini);
+  const filtre=bouton('',()=>{finies=!finies;dessine()});filtre.className='filtre';
+  const dessine=()=>{
+    zone.innerHTML='';filtre.textContent=finies?'✅ Parties terminées':'📋 Toutes les parties';
+    const l=toutes.filter(p=>!finies||p.fini);
+    if(!l.length){zone.append(el('p','Aucune partie terminée.'));return}
+    const records=el('div',null,'records');
+    for(const [titre,v] of [['Meilleur score',Math.max(...l.map(p=>p.total))+' pts'],['Meilleur %',Math.round(100*Math.max(...l.map(p=>p.taux)))+' %']]){
+      const d=el('div',titre);d.append(el('b',v));records.append(d);
+    }
+    const t=el('table',null,'palmares'), tete=el('tr');
+    tete.append(el('th','#'));
+    for(const [k,nom] of [['j','Date'],['total','Score'],['taux','% top']]){
+      const th=el('th');th.append(bouton(nom+(cle==k?(sens<0?' ▼':' ▲'):' ↕'),()=>{sens=cle==k?-sens:-1;cle=k;dessine()}));tete.append(th);
+    }
+    t.append(tete);
+    [...l].sort((a,b)=>sens*(cle=='j'?a.j.localeCompare(b.j):a[cle]-b[cle])).forEach((p,k)=>{
+      const tr=el('tr',null,couleur(p.total,p.bilanJ.top));
+      for(const v of [k+1,jourFr(p.j)+(p.fini?'':' ⏳'),p.total,pct(p.total,p.bilanJ.top)]) tr.append(el('td',String(v)));
+      tr.onclick=()=>{location.hash=p.n};t.append(tr);
+    });
+    zone.append(records,t,el('p','Touchez un titre pour trier, une ligne pour ouvrir la partie.','aide2'));
+  };
+  carte.append(el('h2','🏆 Meilleures parties'),filtre,zone);$('a-histo').before(carte);dessine();
+}
+if(accueil) meilleuresParties();
 </script>
 </body>
 </html>
