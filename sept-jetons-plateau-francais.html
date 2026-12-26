@@ -198,6 +198,14 @@ dialog.avis{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90v
 .palmares{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:14px}.palmares th button{border:0;background:#173f4a;color:#fff;border-radius:8px;padding:8px 4px;width:100%;font-weight:700}
 .palmares td{padding:9px 4px;text-align:center;background:#eef3f2}.palmares tr.vert td{background:#d8f0e2}.palmares tr.orange td{background:#fdebd0}.palmares tr.rouge td{background:#f9dcd8}
 .aide2{font-size:12px;color:#567;text-align:center;margin:4px 0 0}
+.hist{margin:6px 0;padding:0;border-top:0;border-left:6px solid #9bb;border-radius:12px}
+.hist.vert{border-left-color:#1d8a4e}.hist.orange{border-left-color:#e08a1e}.hist.rouge{border-left-color:#d0473a}
+.hist summary{display:grid;grid-template-columns:1fr auto 64px 14px;gap:8px;align-items:center;padding:10px;list-style:none;cursor:pointer}
+summary::-webkit-details-marker{display:none}.hist summary::after{content:'▾';color:#789}.hist[open] summary::after{content:'▴'}
+.hist .quand{font-size:14px}.hist summary b{font-size:17px}.hist .taux{font-size:13px;padding:3px 0;text-align:center}
+.detail{padding:2px 10px 10px}.detail .puces span{font-size:11px}.detail .hboutons button,.hist .hboutons button{padding:8px;font-size:13px}
+.sienne summary{list-style:none;cursor:pointer}.sienne .hboutons button{margin:0;border:0;border-radius:10px;background:#eef3f2;color:var(--encre);font-weight:700}
+.sienne .hboutons button:first-child{background:var(--jeton)}.sienne .puces{margin-top:6px}
 </style>
 </head>
 <body>
@@ -1059,7 +1067,7 @@ async function supprimer(n){
   localStorage.removeItem('septjetons-'+n);for(const x of ['mode-','duree-','jeu-','debut-','temps-','avec-','essais-','attente-']) localStorage.removeItem('septjetons-'+x+n);
   const k=cle($('pseudo').value);
   if(BASE&&k) fetch(BASE+'/joueurs/'+k+'/'+n+'.json',{method:'DELETE'}).catch(()=>{});
-  if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else historique();
+  if(n===graine){localStorage.removeItem('septjetons-derniere');location.hash='';location.reload()} else if(accueil) location.reload(); else historique();
 }
 historique=function(){
   const h=$('historique'), parties=[];h.innerHTML='';
@@ -1074,18 +1082,9 @@ historique=function(){
   const taux=p=>p.total/(p.bilanJ.top||1), j=p=>p.jour||'';
   parties.sort({date:(a,b)=>j(b).localeCompare(j(a)),vieux:(a,b)=>j(a).localeCompare(j(b)),score:(a,b)=>b.total-a.total,pct:(a,b)=>taux(b)-taux(a)}[tri]);
   for(const p of parties){
-    const top=p.bilanJ.top, date=p.jour?new Date(p.jour+'T12:00'):null, fmt=o=>date?date.toLocaleDateString('fr-FR',o):'?';
-    const bloc=el('article',null,'hist '+couleur(p.total,top)), tete=el('div',null,'htete');
-    const cal=el('div',null,'cal');cal.append(el('small',fmt({weekday:'short'})),el('b',fmt({day:'numeric'})),el('small',fmt({month:'short'})),el('small',fmt({year:'numeric'})));
-    const score=el('div',null,'score');score.append(el('b',p.total+' pts'),el('small','sur '+top+' au top'),el('small',date?fmt({day:'numeric',month:'long',year:'numeric'}):'Date inconnue'));
-    tete.append(cal,score,el('span',pct(p.total,top),'taux'));
-    const jauge=el('div',null,'jauge'), barre=el('i');barre.style.width=Math.min(100,100*p.total/(top||1))+'%';jauge.append(barre);
-    const puces=el('div',null,'puces'), c=p.coup-1;
-    for(const t of [p.fini?'✅ Terminée':'⏳ En cours',modeDe(p.n)=='entrainement'?'🎓 Entraînement':'🏆 Officiel',c+' coup'+(c>1?'s':''),...horaire(p.n).split(' · ').filter(x=>!x.includes('inconnu'))]) puces.append(el('span',t));
-    const boutons=el('div',null,'hboutons');
-    boutons.append(bouton(p.fini?'👁 Revoir':'▶ Reprendre',()=>{if(p.n===graine)$('fen-histo').close();else location.hash=p.n}),
-      bouton('📤 Partager',()=>partagerPartie(p.n)),bouton('⬇ Exporter',()=>exporterPartie(p.n)),bouton('🗑 Supprimer',()=>supprimer(p.n)));
-    bloc.append(tete,jauge,puces,avec(p.n,p.total),boutons);h.append(bloc);
+    const top=p.bilanJ.top, bloc=el('details',null,'hist '+couleur(p.total,top)), ligne=el('summary');
+    ligne.append(el('span',dateCourte(p.jour)+(p.fini?'':' ⏳'),'quand'),el('b',p.total+' pts'),el('span',pct(p.total,top),'taux'));
+    bloc.append(ligne,detailPartie(p.n,p));h.append(bloc);
   }
 };
 $('voir-histo').onclick=()=>{historique();$('fen-histo').showModal()};
@@ -1299,16 +1298,17 @@ function fiche2(titre,grand,sous,teinte,infos){
 }
 afficher=async function(){
   await chargerJoueurs();
-  const z=$('fiche'), parties=Object.values(joueurs[$('joueur').value]||{});z.innerHTML='';
+  const z=$('fiche'), entrees=Object.entries(joueurs[$('joueur').value]||{}), parties=entrees.map(e=>e[1]);z.innerHTML='';
   if(!parties.length){z.textContent='Pas encore de statistiques.';return}
   const somme=c=>parties.reduce((s,p)=>s+(+p[c]||0),0), best=parties.reduce((a,b)=>(b.motPts||0)>(a.motPts||0)?b:a);
   z.append(fiche2($('joueur').selectedOptions[0].textContent,pct(somme('total'),somme('top'))+' du top','sur '+parties.length+' partie'+(parties.length>1?'s':''),couleur(somme('total'),somme('top')),
     [['Meilleur score',Math.max(...parties.map(p=>p.total))],['Points par coup',somme('coups')?Math.round(somme('total')/somme('coups')):'–'],['Tops trouvés',somme('tops')],
      ['Scrabbles',somme('scrabbles')],['Parties terminées',parties.filter(p=>p.fini).length],['Meilleur coup',best.mot?best.mot+' ('+best.motPts+')':'–']]));
   z.append(el('h3','Ses parties'));
-  for(const p of [...parties].sort((a,b)=>b.date.localeCompare(a.date))){
-    const r=el('div',null,'rangee '+couleur(p.total,p.top));
-    r.append(el('span',new Date(p.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})),el('span',p.coups+' coup'+(p.coups>1?'s':'')+(p.fini?'':' · en cours')),el('strong',p.total+' pts · '+pct(p.total,p.top)));z.append(r);
+  for(const [n,p] of [...entrees].sort((a,b)=>b[1].date.localeCompare(a[1].date))){
+    const bloc=el('details',null,'sienne'), r=el('summary',null,'rangee '+couleur(p.total,p.top));
+    r.append(el('span',dateCourte(p.date)),el('span',p.coups+' coup'+(p.coups>1?'s':'')+(p.fini?'':' · en cours')),el('strong',p.total+' pts · '+pct(p.total,p.top)));
+    bloc.append(r,detailPartie(+n,lirePartie(+n)));z.append(bloc);
   }
 };
 $('voir-stats').addEventListener('click',async()=>{statsPartie();await classement();statsPartie()});
@@ -1549,6 +1549,18 @@ partagerPartie=n=>{
     choix('🏆 Image : plateau et tops',()=>imagePartie(n,true)),el('p','Dévoile les tops : à envoyer à quelqu’un qui ne doit plus jouer cette partie.'),
     choix('▦ Image : plateau seul',()=>imagePartie(n,false)),bouton('Annuler',fermer));
 };
+const dateCourte=j=>j?new Date(j+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'Date inconnue';
+// réglages et actions d'une partie ; d est la partie enregistrée sur ce téléphone
+function detailPartie(n,d){
+  const z=el('div',null,'detail'), puces=el('div',null,'puces'), boutons=el('div',null,'hboutons');
+  if(d) for(const t of [d.fini?'✅ Terminée':'⏳ En cours',modeDe(n)=='entrainement'?'🎓 Entraînement':'🏆 Officiel',(d.coup-1)+' coup'+(d.coup>2?'s':''),'sur '+d.bilanJ.top+' au top',
+    ...horaire(n).split(' · ').filter(x=>!x.includes('inconnu'))]) puces.append(el('span',t));
+  const ouvrir=()=>{if(n===graine)$('fen-histo').close();else location.hash=n};
+  boutons.append(bouton(!d?'▶ Jouer cette partie':d.fini?'👁 Revoir':'▶ Reprendre',ouvrir),bouton('📤 Partager',()=>partagerPartie(n)));
+  if(d) boutons.append(bouton('⬇ Exporter',()=>exporterPartie(n)),bouton('🗑 Supprimer',()=>supprimer(n)));
+  z.append(puces);if(d) z.append(avec(n,d.total));z.append(boutons);
+  return z;
+}
 function demarrer(){
   if(accueil){pret=false;return}
   if(localStorage.getItem('septjetons-attente-'+graine)&&coup==1) return attendre();
